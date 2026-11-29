@@ -22,6 +22,7 @@ import 'expression_catalog_data.dart';
 import 'hair_style_package_data.dart';
 import 'outfit_reference_catalog.dart';
 import 'outfit_reference_data.dart' hide outfitReferencePresets;
+import 'unified_color_palette.dart';
 import 'object_catalog_data.dart';
 import 'package_keyword_search.dart';
 import 'prompt_punctuation.dart';
@@ -5424,6 +5425,8 @@ class PersonSlot {
   String featureExtraPositive = '';
   String clothingExtraPositive = '';
   String poseExtraPositive = '';
+  // Optional per-character refinements to the selected expression stage.
+  Map<String, String> emotionStageOverrides = <String, String>{};
   // Optional note for a canonical character outfit, e.g. "game 1 outfit".
   // It stays in the character-feature block so it cannot become a shared scene
   // term or be mistaken for a different person's clothing.
@@ -5433,6 +5436,8 @@ class PersonSlot {
   // currently selected garment/accessory colour group.
   String outfitPaletteMainColorKey = '';
   String outfitPaletteSecondaryColorKey = '';
+  // Preset and variant IDs each own a mapping from original to chosen colour.
+  Map<String, Map<String, String>> outfitReferenceColorOverrides = {};
   // An empty selection retains legacy behaviour (apply to all currently
   // selected clothing bases). Once the user touches the scope chips, only the
   // explicitly selected pieces receive the palette.
@@ -5495,9 +5500,11 @@ class PersonSlot {
         'featureExtraPositive': featureExtraPositive,
         'clothingExtraPositive': clothingExtraPositive,
         'poseExtraPositive': poseExtraPositive,
+        'emotionStageOverrides': emotionStageOverrides,
         'originalOutfitVariant': originalOutfitVariant,
         'outfitPaletteMainColorKey': outfitPaletteMainColorKey,
         'outfitPaletteSecondaryColorKey': outfitPaletteSecondaryColorKey,
+        'outfitReferenceColorOverrides': outfitReferenceColorOverrides,
         'outfitPaletteScopeSelectionInitialized':
             outfitPaletteScopeSelectionInitialized,
         'outfitPaletteScopeIds': outfitPaletteScopeIds.toList(),
@@ -5543,11 +5550,21 @@ class PersonSlot {
         ..featureExtraPositive = '${json['featureExtraPositive'] ?? ''}'
         ..clothingExtraPositive = '${json['clothingExtraPositive'] ?? ''}'
         ..poseExtraPositive = '${json['poseExtraPositive'] ?? ''}'
+        ..emotionStageOverrides = json['emotionStageOverrides'] is Map
+            ? (json['emotionStageOverrides'] as Map).map(
+                (key, value) => MapEntry('$key', '$value'))
+            : <String, String>{}
         ..originalOutfitVariant = '${json['originalOutfitVariant'] ?? ''}'
         ..outfitPaletteMainColorKey =
             '${json['outfitPaletteMainColorKey'] ?? ''}'
         ..outfitPaletteSecondaryColorKey =
             '${json['outfitPaletteSecondaryColorKey'] ?? ''}'
+        ..outfitReferenceColorOverrides = json['outfitReferenceColorOverrides'] is Map
+            ? (json['outfitReferenceColorOverrides'] as Map).map((key, value) =>
+                MapEntry('$key', value is Map
+                    ? value.map((original, replacement) => MapEntry('$original', '$replacement'))
+                    : <String, String>{}))
+            : <String, Map<String, String>>{}
         ..outfitPaletteScopeSelectionInitialized =
             json['outfitPaletteScopeSelectionInitialized'] == true
         ..outfitPaletteScopeIds =
@@ -6549,6 +6566,10 @@ List<TagItem> _createScopedClothingTags() {
     ['cutout', '\u93A4\u7A7A', 'cutout'],
     ['striped', '\u689D\u7D0B', 'striped'],
     ['plaid', '\u683C\u7D0B', 'plaid'],
+    ['embroidered_floral_pattern', '刺繡花紋', 'embroidered floral pattern'],
+    ['embroidered_trim', '刺繡滾邊', 'embroidered trim'],
+    ['delicate_lace_trim', '細緻蕾絲邊', 'delicate lace trim'],
+    ['soft_fabric_folds', '柔和布料皺褶', 'soft fabric folds'],
   ];
   const materialNames = [
     ['satin', '\u7DE0\u9762', 'satin'],
@@ -6561,6 +6582,9 @@ List<TagItem> _createScopedClothingTags() {
     ['velvet', '\u5929\u9D5D\u7D68', 'velvet'],
     ['wool', '\u7F8A\u6BDB', 'wool'],
     ['mesh', '\u7DB2\u773C', 'mesh'],
+    ['silk_sheen', '絲綢光澤', 'silk sheen'],
+    ['translucent_fabric', '半透明布料', 'translucent fabric'],
+    ['satin_sheen', '緞面光澤', 'satin sheen'],
   ];
   const slots = [
     'top',
@@ -6633,6 +6657,7 @@ List<TagItem> _createScopedClothingTags() {
     ['collar_pull', '\u624B\u62C9\u9818\u53E3', 'collar pull'],
     ['clothes_lift', '掀起衣物', 'clothes lift'],
     ['shirt_lift', '掀起上衣', 'shirt lift'],
+    ['sleeve_slipping_off_shoulder', '袖子滑落肩膀', 'sleeve slipping off shoulder'],
     ['removed', '脫下上衣', 'shirt removed'],
     ['open_clothes', '衣物敞開', 'open clothes'],
     ['unbuttoned', '鈕扣解開', 'unbuttoned'],
@@ -7069,208 +7094,21 @@ List<TagItem> _createScopedClothingTags() {
   return tags;
 }
 
-const _clothingColors = <List<String>>[
-  ['black', '\u9ED1\u8272'],
-  ['gray', '\u7070\u8272'],
-  ['silver', '\u9280\u8272'],
-  ['white', '\u767D\u8272'],
-  ['red', '\u7D05\u8272'],
-  ['pink', '\u7C89\u7D05\u8272'],
-  ['orange', '\u6A59\u8272'],
-  ['brown', '\u68D5\u8272'],
-  ['yellow', '\u9EC3\u8272'],
-  ['gold', '\u91D1\u8272'],
-  ['green', '\u7DA0\u8272'],
-  ['blue', '\u85CD\u8272'],
-  ['purple', '\u7D2B\u8272'],
-  ['multicolored', '\u591A\u5F69'],
-];
+// All colour lists and labels are derived from the shared palette.
+final _clothingColors = unifiedPromptColors
+    .where((color) => color.basic)
+    .map((color) => <String>[color.id, color.zh]).toList(growable: false);
+final _clothingColorShades = unifiedPromptColors
+    .where((color) => !color.basic)
+    .map((color) => <String>[color.id, color.zh, color.en]).toList(growable: false);
 
-// Prompt colour words are more useful to the model than arbitrary HEX codes.
-// The shade names below are also used to compose a single clothing tag.
-const _clothingColorShades = <List<String>>[
-  ['aqua', '\u6C34\u85CD\u8272', 'aqua'],
-  ['light_blue', '\u6DFA\u85CD\u8272', 'light blue'],
-  ['dark_blue', '\u6DF1\u85CD\u8272', 'dark blue'],
-  ['navy', '\u6D77\u8ECD\u85CD', 'navy'],
-  ['navy_blue_black', '\u6DF1\u85CD\u9ED1\u8272', 'navy blue-black'],
-  ['sky_blue', '\u5929\u85CD\u8272', 'sky blue'],
-  ['pastel_blue', '\u7C89\u5F69\u85CD', 'pastel blue'],
-  ['royal_blue', '\u5BF6\u85CD\u8272', 'royal blue'],
-  ['azure', '\u851A\u85CD\u8272', 'azure'],
-  ['cobalt_blue', '\u9264\u85CD\u8272', 'cobalt blue'],
-  ['sapphire_blue', '\u5BF6\u77F3\u85CD', 'sapphire blue'],
-  ['steel_blue', '\u92FC\u85CD\u8272', 'steel blue'],
-  ['midnight_blue', '\u5348\u591C\u85CD', 'midnight blue'],
-  ['powder_blue', '\u7C89\u85CD', 'powder blue'],
-  ['turquoise', '\u7DA0\u677E\u77F3\u8272', 'turquoise'],
-  ['teal', '\u85CD\u7DA0\u8272', 'teal'],
-  ['light_red', '\u6DFA\u7D05\u8272', 'light red'],
-  ['dark_red', '\u6DF1\u7D05\u8272', 'dark red'],
-  ['crimson', '\u6DF1\u7D05\u8272', 'crimson'],
-  ['scarlet', '\u7336\u7D05\u8272', 'scarlet'],
-  ['maroon', '\u6817\u8272', 'maroon'],
-  ['burgundy', '\u9152\u7D05\u8272', 'burgundy'],
-  ['coral', '\u73CA\u745A\u8272', 'coral'],
-  ['light_green', '\u6DFA\u7DA0\u8272', 'light green'],
-  ['dark_green', '\u6DF1\u7DA0\u8272', 'dark green'],
-  ['lime', '\u840A\u59C6\u7DA0', 'lime'],
-  ['mint_green', '\u8584\u8377\u7DA0', 'mint green'],
-  ['emerald_green', '\u7FE0\u7DA0\u8272', 'emerald green'],
-  ['jade_green', '\u7389\u7DA0\u8272', 'jade green'],
-  ['forest_green', '\u68EE\u6797\u7DA0', 'forest green'],
-  ['olive', '\u6A44\u6B16\u7DA0', 'olive'],
-  ['sage_green', '\u9F20\u5C3E\u8349\u7DA0', 'sage green'],
-  [
-    'yellow_green',
-    '\u9EC3\u7DA0\u8272\uFF08\u857E\u5A1C\u9AEE\u8272\uFF09',
-    'yellow-green'
-  ],
-  ['light_yellow', '\u6DFA\u9EC3\u8272', 'light yellow'],
-  ['dark_yellow', '\u6DF1\u9EC3\u8272', 'dark yellow'],
-  ['lemon_yellow', '\u6AB8\u6AAC\u9EC3', 'lemon yellow'],
-  ['mustard_yellow', '\u82A5\u672B\u9EC3', 'mustard yellow'],
-  ['golden', '\u91D1\u9EC3\u8272', 'golden'],
-  ['amber', '\u7425\u73C0\u8272', 'amber'],
-  ['peach', '\u871C\u6843\u8272', 'peach'],
-  ['salmon', '\u9BDB\u9B5A\u7C89', 'salmon'],
-  ['lavender', '\u85B0\u8863\u8349\u7D2B', 'lavender'],
-  ['lilac', '\u6DE1\u7D2B\u8272', 'lilac'],
-  ['magenta', '\u6D0B\u7D05\u8272', 'magenta'],
-  ['hot_pink', '\u6843\u7D05\u8272', 'hot pink'],
-  ['light_pink', '\u6DFA\u7C89\u7D05\u8272', 'light pink'],
-  ['dark_pink', '\u6DF1\u7C89\u7D05\u8272', 'dark pink'],
-  ['rose', '\u73AB\u7470\u8272', 'rose'],
-  ['light_gray', '\u6DFA\u7070\u8272', 'light gray'],
-  ['dark_gray', '\u6DF1\u7070\u8272', 'dark gray'],
-  ['slate_gray', '\u77F3\u677F\u7070', 'slate gray'],
-  ['pewter', '\u932B\u7070\u8272', 'pewter'],
-  ['charcoal', '\u70AD\u7070\u8272', 'charcoal'],
-  ['jet_black', '\u70CF\u9ED1\u8272', 'jet black'],
-  ['ebony', '\u70CF\u6728\u9ED1', 'ebony'],
-  ['off_black', '\u8FD1\u9ED1\u8272', 'off-black'],
-  ['ivory', '\u8C61\u7259\u767D', 'ivory'],
-  ['cream', '\u5976\u6CB9\u8272', 'cream'],
-  ['beige', '\u7C73\u8272', 'beige'],
-  ['light_brown', '\u6DFA\u8910\u8272', 'light brown'],
-  ['dark_brown', '\u6DF1\u8910\u8272', 'dark brown'],
-  ['coffee', '\u5496\u5561\u8272', 'coffee'],
-  ['tan', '\u8910\u8272', 'tan'],
-  ['camel', '\u99DD\u8272', 'camel'],
-  ['chocolate', '\u5DE7\u514B\u529B\u8272', 'chocolate'],
-  ['chestnut', '\u6817\u68D5\u8272', 'chestnut'],
-  ['khaki', '\u5361\u5176\u8272', 'khaki'],
-  ['taupe', '\u7070\u8910\u8272', 'taupe'],
-  ['copper', '\u9285\u8272', 'copper'],
-  ['rose_gold', '\u73AB\u7470\u91D1', 'rose gold'],
-];
+List<List<String>> _allClothingColorOptions() => _sortPromptColorOptions(
+    unifiedPromptColors.map((color) => <String>[color.id, color.zh, color.en]));
 
-List<List<String>> _allClothingColorOptions() {
-  final options = <List<String>>[];
-  final seen = <String>{};
-  for (final color in _clothingColors) {
-    if (seen.add(color[0])) {
-      options.add([color[0], color[1], color[0]]);
-    }
-  }
-  for (final color in _clothingColorShades) {
-    if (seen.add(color[0])) options.add(color);
-  }
-  return _sortPromptColorOptions(options);
-}
-
-const _promptColorChinese = <String, String>{
-  'multicolored': '\u591A\u5F69',
-  'black': '\u9ED1\u8272',
-  'white': '\u767D\u8272',
-  'red': '\u7D05\u8272',
-  'blue': '\u85CD\u8272',
-  'aqua': '\u6C34\u85CD\u8272',
-  'pink': '\u7C89\u7D05\u8272',
-  'purple': '\u7D2B\u8272',
-  'green': '\u7DA0\u8272',
-  'yellow': '\u9EC3\u8272',
-  'brown': '\u68D5\u8272',
-  'gray': '\u7070\u8272',
-  'gold': '\u91D1\u8272',
-  'silver': '\u9280\u8272',
-  'orange': '\u6A59\u8272',
-  'blonde': '\u91D1\u8272',
-  'light blue': '\u6DFA\u85CD\u8272',
-  'dark blue': '\u6DF1\u85CD\u8272',
-  'navy': '\u6D77\u8ECD\u85CD',
-  'navy blue-black': '\u6DF1\u85CD\u9ED1\u8272',
-  'sky blue': '\u5929\u85CD\u8272',
-  'pastel blue': '\u7C89\u5F69\u85CD',
-  'royal blue': '\u5BF6\u85CD\u8272',
-  'azure': '\u851A\u85CD\u8272',
-  'cobalt blue': '\u9264\u85CD\u8272',
-  'sapphire blue': '\u5BF6\u77F3\u85CD',
-  'steel blue': '\u92FC\u85CD\u8272',
-  'midnight blue': '\u5348\u591C\u85CD',
-  'powder blue': '\u7C89\u85CD',
-  'turquoise': '\u7DA0\u677E\u77F3\u8272',
-  'teal': '\u85CD\u7DA0\u8272',
-  'light red': '\u6DFA\u7D05\u8272',
-  'dark red': '\u6DF1\u7D05\u8272',
-  'crimson': '\u6DF1\u7D05\u8272',
-  'scarlet': '\u7336\u7D05\u8272',
-  'maroon': '\u6817\u8272',
-  'burgundy': '\u9152\u7D05\u8272',
-  'coral': '\u73CA\u745A\u8272',
-  'light green': '\u6DFA\u7DA0\u8272',
-  'dark green': '\u6DF1\u7DA0\u8272',
-  'lime': '\u840A\u59C6\u7DA0',
-  'mint green': '\u8584\u8377\u7DA0',
-  'emerald green': '\u7FE0\u7DA0\u8272',
-  'jade green': '\u7389\u7DA0\u8272',
-  'forest green': '\u68EE\u6797\u7DA0',
-  'olive': '\u6A44\u6B16\u7DA0',
-  'sage green': '\u9F20\u5C3E\u8349\u7DA0',
-  'yellow-green': '\u9EC3\u7DA0\u8272\uFF08\u857E\u5A1C\u9AEE\u8272\uFF09',
-  'light yellow': '\u6DFA\u9EC3\u8272',
-  'dark yellow': '\u6DF1\u9EC3\u8272',
-  'lemon yellow': '\u6AB8\u6AAC\u9EC3',
-  'mustard yellow': '\u82A5\u672B\u9EC3',
-  'golden': '\u91D1\u9EC3\u8272',
-  'amber': '\u7425\u73C0\u8272',
-  'peach': '\u871C\u6843\u8272',
-  'salmon': '\u9BDB\u9B5A\u7C89',
-  'lavender': '\u85B0\u8863\u8349\u7D2B',
-  'lilac': '\u6DE1\u7D2B\u8272',
-  'magenta': '\u6D0B\u7D05\u8272',
-  'hot pink': '\u6843\u7D05\u8272',
-  'light pink': '\u6DFA\u7C89\u7D05\u8272',
-  'dark pink': '\u6DF1\u7C89\u7D05\u8272',
-  'rose': '\u73AB\u7470\u8272',
-  'light gray': '\u6DFA\u7070\u8272',
-  'dark gray': '\u6DF1\u7070\u8272',
-  'charcoal': '\u70AD\u7070\u8272',
-  'ivory': '\u8C61\u7259\u767D',
-  'cream': '\u5976\u6CB9\u8272',
-  'beige': '\u7C73\u8272',
-  'slate gray': '\u77F3\u677F\u7070',
-  'pewter': '\u932B\u7070\u8272',
-  'jet black': '\u70CF\u9ED1\u8272',
-  'ebony': '\u70CF\u6728\u9ED1',
-  'off-black': '\u8FD1\u9ED1\u8272',
-  'light brown': '\u6DFA\u8910\u8272',
-  'dark brown': '\u6DF1\u8910\u8272',
-  'coffee': '\u5496\u5561\u8272',
-  'tan': '\u8910\u8272',
-  'camel': '\u99DD\u8272',
-  'chocolate': '\u5DE7\u514B\u529B\u8272',
-  'chestnut': '\u6817\u68D5\u8272',
-  'khaki': '\u5361\u5176\u8272',
-  'taupe': '\u7070\u8910\u8272',
-  'copper': '\u9285\u8272',
-  'rose gold': '\u73AB\u7470\u91D1',
+final _promptColorChinese = <String, String>{
+  for (final color in unifiedPromptColors) color.en: color.zh,
 };
 
-// Keep every colour picker visually grouped by colour family instead of the
-// English prompt spelling. Within each family the order moves roughly from
-// dark/saturated shades to light/pastel shades. Character-specific hair and
-// eye colours are included so imported characters follow the same layout.
 const _promptColorTypeOrder = <String>[
   // Black, gray and white.
   'jet black',
@@ -7447,91 +7285,8 @@ List<List<String>> _sortPromptColorOptions(
   return options;
 }
 
-const _promptColorValues = <String, Color>{
-  'black': Color(0xff17171c),
-  'white': Color(0xfff5f5f5),
-  'red': Color(0xffe5484d),
-  'blue': Color(0xff3b82f6),
-  'aqua': Color(0xff22d3ee),
-  'pink': Color(0xffec4899),
-  'purple': Color(0xff8b5cf6),
-  'green': Color(0xff22c55e),
-  'yellow': Color(0xfffacc15),
-  'brown': Color(0xff925f38),
-  'gray': Color(0xff9ca3af),
-  'gold': Color(0xffd4a72c),
-  'silver': Color(0xffcbd5e1),
-  'orange': Color(0xfff97316),
-  'blonde': Color(0xffffd166),
-  'light blue': Color(0xff7dd3fc),
-  'dark blue': Color(0xff1d4ed8),
-  'navy': Color(0xff1e3a8a),
-  'navy blue-black': Color(0xff19213d),
-  'sky blue': Color(0xff38bdf8),
-  'pastel blue': Color(0xff93c5fd),
-  'royal blue': Color(0xff4169e1),
-  'azure': Color(0xff007fff),
-  'cobalt blue': Color(0xff0047ab),
-  'sapphire blue': Color(0xff0f52ba),
-  'steel blue': Color(0xff4682b4),
-  'midnight blue': Color(0xff191970),
-  'powder blue': Color(0xffb0e0e6),
-  'turquoise': Color(0xff14b8a6),
-  'teal': Color(0xff0f766e),
-  'light red': Color(0xfff87171),
-  'dark red': Color(0xffb91c1c),
-  'crimson': Color(0xffdc143c),
-  'scarlet': Color(0xffff2400),
-  'maroon': Color(0xff800000),
-  'burgundy': Color(0xff800020),
-  'coral': Color(0xffff7f50),
-  'light green': Color(0xff86efac),
-  'dark green': Color(0xff166534),
-  'lime': Color(0xff84cc16),
-  'mint green': Color(0xff6ee7b7),
-  'emerald green': Color(0xff10b981),
-  'jade green': Color(0xff00a86b),
-  'forest green': Color(0xff228b22),
-  'olive': Color(0xff808000),
-  'sage green': Color(0xff9caf88),
-  'yellow-green': Color(0xffb8d66a),
-  'light yellow': Color(0xfffef08a),
-  'dark yellow': Color(0xffca8a04),
-  'lemon yellow': Color(0xfffff44f),
-  'mustard yellow': Color(0xffffdb58),
-  'golden': Color(0xffffd700),
-  'amber': Color(0xffffbf00),
-  'peach': Color(0xffffcba4),
-  'salmon': Color(0xfffa8072),
-  'lavender': Color(0xffc4b5fd),
-  'lilac': Color(0xffc8a2c8),
-  'magenta': Color(0xffff00ff),
-  'hot pink': Color(0xffff69b4),
-  'light pink': Color(0xfff9a8d4),
-  'dark pink': Color(0xffbe185d),
-  'rose': Color(0xffff007f),
-  'light gray': Color(0xffd1d5db),
-  'dark gray': Color(0xff4b5563),
-  'charcoal': Color(0xff36454f),
-  'ivory': Color(0xfffffff0),
-  'cream': Color(0xfffffdd0),
-  'beige': Color(0xfff5f5dc),
-  'slate gray': Color(0xff708090),
-  'pewter': Color(0xff899499),
-  'jet black': Color(0xff0a0a0a),
-  'ebony': Color(0xff282c35),
-  'off-black': Color(0xff202124),
-  'light brown': Color(0xffb5651d),
-  'dark brown': Color(0xff5c4033),
-  'coffee': Color(0xff6f4e37),
-  'tan': Color(0xffd2b48c),
-  'camel': Color(0xffc19a6b),
-  'chocolate': Color(0xff7b3f00),
-  'chestnut': Color(0xff954535),
-  'khaki': Color(0xffc3b091),
-  'taupe': Color(0xff483c32),
-  'copper': Color(0xffb87333),
-  'rose gold': Color(0xffb76e79),
+final _promptColorValues = <String, Color>{
+  for (final color in unifiedPromptColors) color.en: Color(color.argb),
 };
 
 List<TagItem> _clothingColorTags(
@@ -7711,7 +7466,13 @@ List<TagItem> _accessoryPositionTags() => _extraFeaturePositionTags()
     .toList();
 
 List<TagItem> _hairColorShadeTags() {
-  return _sortPromptColorOptions(_clothingColorShades)
+  return _sortPromptColorOptions([
+    ..._clothingColorShades,
+    ..._clothingColors.where((color) =>
+        const {'gray', 'gold', 'multicolored'}.contains(color[0]))
+        .map((color) => [color[0], color[1], color[0]]),
+  ])
+      .where((color) => color[0] != 'blonde')
       .map((color) => _tag(
             'trait_${color[0]}_hair',
             '\u9AEE\u8272',
@@ -7935,10 +7696,31 @@ const _adultEmotionStages = <({String id, String zh, String en, String detail, S
   (id: 'adult_emotion_stage_afterglow', zh: '放鬆餘韻', en: 'Afterglow', detail: '放鬆表情、微笑', prompt: 'relaxed expression, soft smile'),
 ];
 
+const _emotionRefinements = <String, List<({String zh, String en})>>{
+  'eyes': [
+    (zh: '閉眼', en: 'closed eyes'),
+    (zh: '半閉眼', en: 'half-closed eyes'),
+    (zh: '睜眼', en: 'open eyes'),
+    (zh: '眼眶泛淚', en: 'eyes glistening with tears'),
+  ],
+  'blush': [
+    (zh: '微微臉紅', en: 'light blush'),
+    (zh: '臉紅', en: 'blush'),
+    (zh: '滿臉通紅', en: 'heavy blush'),
+  ],
+  'mouth': [
+    (zh: '閉嘴', en: 'closed mouth'),
+    (zh: '微張嘴唇', en: 'parted lips'),
+    (zh: '張嘴', en: 'open mouth'),
+    (zh: '微笑', en: 'soft smile'),
+  ],
+};
+
 bool _isAdultEmotionStage(String id) =>
     _adultEmotionStages.any((stage) => stage.id == id);
 
 List<TagItem> _seedTags() => [
+      _tag('accessory_loose_sash', _clothingGroupWaistAccessory, '鬆開的腰帶', 'loose sash', 2),
       ..._adultEmotionStages.map((stage) => _tag(
           stage.id, '表情', '情緒階段・${stage.zh}', stage.prompt, 3,
           adult: true, conflictGroup: 'adult_emotion_stage')),
@@ -8850,10 +8632,43 @@ List<TagItem> _seedTags() => [
       _tag('expr_flustered', '表情', '慌張害羞', 'flustered', 3),
       _tag('expr_crazy_eyes', '表情', '瘋狂眼神', 'crazy eyes', 3),
       _tag('expr_crazy_smile', '表情', '瘋狂笑容', 'crazy smile', 3),
+      _tag('expr_looking_through_eyelashes', '表情', '從睫毛下方注視', 'looking through eyelashes', 3),
+      _tag('expr_looking_over_glasses', '表情', '越過眼鏡看人', 'looking over glasses', 3),
+      _tag('expr_eyes_glistening_tears', '表情', '眼眶泛淚', 'eyes glistening with tears', 3),
+      _tag('expr_smiling_through_tears', '表情', '含淚微笑', 'smiling through tears', 3),
+      _tag('expr_relieved_smile', '表情', '鬆一口氣的微笑', 'relieved smile', 3),
+      _tag('expr_looking_toward_light', '表情', '望向光源', 'looking toward the light', 3),
+      _tag('expr_looking_into_distance', '表情', '眺望遠方', 'looking into the distance', 3),
+      _tag('expr_eyes_reflecting_light', '表情', '眼中映著光', 'eyes reflecting light', 3),
+      _tag('expr_tearful_smile', '表情', '淚眼微笑', 'tearful smile', 3),
+      _tag('expr_soft_blush', '表情', '淡淡臉紅', 'soft blush', 3),
+      _tag('expr_smiling_with_eyes_closed', '表情', '閉眼微笑', 'smiling with eyes closed', 3),
 
       // Pose/action.
       _tag('pose_standing', '站立與蹲姿', '站立', 'standing', 4),
       _tag('pose_sitting', '坐姿與跪姿', '坐著', 'sitting', 4),
+      _tag('pose_sitting_legs_tucked_side', '坐姿與跪姿', '雙腿收向一側坐著', 'sitting with legs tucked to one side', 4),
+      _tag('pose_leaning_railing_folded_arms', '站立與蹲姿', '雙臂交疊靠著欄杆', 'leaning on railing with folded arms', 4),
+      _tag('pose_reaching_toward_viewer', '手臂姿勢', '伸手朝向觀者', 'reaching toward the viewer', 4),
+      _tag('pose_hand_shielding_eyes', '手部姿勢', '抬手遮擋陽光', 'hand shielding eyes', 4),
+      _tag('pose_adjusting_earring', '手部姿勢', '整理耳環', 'adjusting earring', 4),
+      _tag('pose_gently_tugging_sleeve', '手部姿勢', '輕拉衣袖', 'gently tugging sleeve', 4),
+      _tag('pose_fingers_tracing_window', '手指・細節動作', '手指輕觸窗面', 'fingers tracing window', 4),
+      _tag('pose_wind_tousled_hair', '動態姿勢', '風吹亂髮絲', 'wind-tousled hair', 4),
+      _tag('interaction_sitting_back_to_back', '多人互動', '背靠背坐著', 'sitting back to back', 4),
+      _tag('pose_adjusting_hair_ribbon', '手部姿勢', '整理髮帶', 'adjusting hair ribbon', 4),
+      _tag('pose_holding_strand_of_hair', '手部姿勢', '手拿一縷頭髮', 'holding a strand of hair', 4),
+      _tag('pose_hand_resting_on_railing', '手部姿勢', '手輕放在欄杆上', 'hand resting on railing', 4),
+      _tag('pose_hand_reaching_for_petals', '手部姿勢', '伸手接飄落的花瓣', 'hand reaching for falling petals', 4),
+      _tag('pose_walking_shallow_water', '動態姿勢', '走過淺水', 'walking through shallow water', 4),
+      _tag('pose_sitting_on_windowsill', '坐姿與跪姿', '坐在窗台上', 'sitting on a windowsill', 4),
+      _tag('pose_leaning_against_doorway', '站立與蹲姿', '倚靠門框', 'leaning against a doorway', 4),
+      _tag('pose_one_knee_hugged_to_chest', '坐姿與跪姿', '抱起一邊膝蓋靠近胸前', 'one knee hugged to chest', 4),
+      _tag('interaction_sharing_umbrella', '多人互動', '共撐一把傘', 'sharing an umbrella', 4),
+      _tag('interaction_offering_flower', '多人互動', '向對方遞花', 'offering a flower', 4),
+      _tag('interaction_head_on_shoulder', '多人互動', '頭靠在對方肩上', 'resting head on shoulder', 4),
+      _tag('interaction_walking_side_by_side', '多人互動', '並肩行走', 'walking side by side', 4),
+      _tag('interaction_holding_hands_walking', '多人互動', '牽手行走', 'holding hands and walking', 4),
       _tag('pose_kneeling', '坐姿與跪姿', '跪姿', 'kneeling', 4),
       _tag('pose_lying', '躺臥姿勢', '躺著', 'lying', 4),
       _tag('pose_lying_on_side', '躺臥姿勢', '側躺', 'lying on side', 4),
@@ -9712,6 +9527,26 @@ List<TagItem> _seedTags() => [
           'warm ambient lighting', 10),
       _tag('scene_light_golden_hour', _sceneLightingGroup, '黃金時刻光線',
           'golden hour lighting', 10),
+      _tag('scene_light_backlit_hair', _sceneLightingGroup, '逆光照亮髮絲', 'backlit hair', 10),
+      _tag('scene_light_window_on_face', _sceneLightingGroup, '窗光照在臉上', 'window light on face', 10),
+      _tag('scene_light_through_curtains', _sceneLightingGroup, '穿過窗簾的光', 'light through curtains', 10),
+      _tag('scene_light_reflected', _sceneLightingGroup, '反射光', 'reflected light', 10),
+      _tag('scene_light_through_leaves', _sceneLightingGroup, '陽光穿過樹葉', 'sunlight filtering through leaves', 10),
+      _tag('scene_light_rays_through_window', _sceneLightingGroup, '光束穿過窗戶', 'rays of light through window', 10),
+      _tag('scene_light_warm_rim', _sceneLightingGroup, '溫暖輪廓光', 'warm rim light', 10),
+      _tag('scene_light_soft_reflected', _sceneLightingGroup, '柔和反射光', 'soft reflected light', 10),
+      _tag('scene_light_leaf_shadows', _sceneLightingGroup, '樹葉投下的陰影', 'shadows of leaves', 10),
+      _tag('scene_light_moon_through_window', _sceneLightingGroup, '月光穿過窗戶', 'moonlight through window', 10),
+      _tag('scene_atmosphere_rain_streaks', _sceneAtmosphereGroup, '窗上的雨痕', 'rain streaks on window', 10),
+      _tag('scene_atmosphere_rain_soaked_pavement', _sceneAtmosphereGroup, '雨水浸濕的地面', 'rain-soaked pavement', 10),
+      _tag('scene_atmosphere_mist_over_water', _sceneAtmosphereGroup, '水面上的薄霧', 'mist over water', 10),
+      _tag('scene_atmosphere_floating_petals', _sceneAtmosphereGroup, '空中飄浮的花瓣', 'floating flower petals', 10),
+      _tag('scene_atmosphere_falling_autumn_leaves', _sceneAtmosphereGroup, '飄落的秋葉', 'falling autumn leaves', 10),
+      _tag('scene_atmosphere_glistening_raindrops', _sceneAtmosphereGroup, '閃亮雨滴', 'glistening raindrops', 10),
+      _tag('scene_atmosphere_sunlit_dust', _sceneAtmosphereGroup, '陽光中的浮塵', 'sunlit dust particles', 10),
+      _tag('scene_atmosphere_wet_pavement_reflections', _sceneAtmosphereGroup, '潮濕地面的倒影', 'reflections on wet pavement', 10),
+      _tag('scene_atmosphere_morning_mist', _sceneAtmosphereGroup, '晨間薄霧', 'thin morning mist', 10),
+      _tag('scene_atmosphere_fabric_fluttering', _sceneAtmosphereGroup, '飄動的布料', 'fabric fluttering', 10),
       _tag('scene_atmosphere_haze', _sceneAtmosphereGroup, '大氣薄霧',
           'atmospheric haze', 10),
       _tag('scene_atmosphere_dynamic_clouds', _sceneAtmosphereGroup, '動態雲層',
@@ -10378,6 +10213,142 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
       _outfitReferenceHiddenSectionsByPerson[personIndex]?[preset.id] ??
       const <String>{};
 
+  String _outfitColorKey(OutfitReferencePresetData preset,
+      OutfitReferenceVariantData? variant) =>
+      variant == null ? preset.id : '${preset.id}@${variant.id}';
+
+  List<String> _outfitOriginalColors(OutfitReferencePresetData preset,
+      OutfitReferenceVariantData? variant) {
+    if (variant != null) return outfitOriginalColors([variant.en]);
+    if (preset.usesUnifiedPhrase) {
+      return outfitOriginalColors([preset.unifiedPhraseEn!]);
+    }
+    return outfitOriginalColors([
+      for (final piece in preset.pieces) ...[
+        if (piece.mainColor != null) piece.mainColor!,
+        if (piece.secondaryColor != null) piece.secondaryColor!,
+        if (piece.detailColor != null) piece.detailColor!,
+      ],
+    ]);
+  }
+
+  Map<String, String> _outfitColorOverrides(OutfitReferencePresetData preset,
+      OutfitReferenceVariantData? variant, int personIndex) =>
+      _personSlots[personIndex].outfitReferenceColorOverrides[
+          _outfitColorKey(preset, variant)] ?? const <String, String>{};
+
+  void _setOutfitReferenceColor(OutfitReferencePresetData preset,
+      OutfitReferenceVariantData? variant, int personIndex,
+      String original, String replacement) {
+    if (!_outfitOriginalColors(preset, variant).contains(original) ||
+        !unifiedPromptColors.any((color) => color.en == replacement)) return;
+    setState(() {
+      final slot = _personSlots[personIndex];
+      final key = _outfitColorKey(preset, variant);
+      final overrides = slot.outfitReferenceColorOverrides.putIfAbsent(key, () => {});
+      final previous = overrides[original] ?? original;
+      if (!preset.usesUnifiedPhrase) {
+        final selected = _personTagIds(personIndex);
+        final handled = <String>{};
+        for (final piece in preset.pieces) {
+          final base = _selectedTagsForPerson(personIndex).where((tag) =>
+              _isClothingBaseTag(tag) && _clothingScopeForBase(tag) == piece.scope &&
+              _englishTagKey(tag.en) == _englishTagKey(piece.garment)).firstOrNull;
+          if (base == null) continue;
+          for (final entry in <(String?, String?)>[
+            (piece.mainColor, _clothingColorGroupForBase(base)),
+            (piece.secondaryColor, _clothingTrimColorGroupForBase(base)),
+            (piece.detailColor, _scopedClothingGroup(piece.scope, 'detail_color')),
+          ]) {
+            final source = entry.$1;
+            final group = entry.$2;
+            if (source == null || group == null ||
+                !outfitOriginalColors([source]).contains(original) ||
+                !handled.add(group)) continue;
+            final current = _selectedClothingColorForGroup(_selectedTagsForPerson(personIndex), group);
+            final next = _matchingClothingColorKeyForGroup(group, replacement);
+            // A separately edited part retains its independent colour.
+            if (current == null || next == null ||
+                _clothingColorChoiceKey(current) != previous) continue;
+            selected.remove(current.id);
+            selected.add(next.id);
+          }
+        }
+      }
+      if (replacement == original) {
+        overrides.remove(original);
+      } else {
+        overrides[original] = replacement;
+      }
+      if (overrides.isEmpty) slot.outfitReferenceColorOverrides.remove(key);
+      _persist();
+    });
+  }
+
+  Future<void> _showOutfitColorPicker(OutfitReferencePresetData preset,
+      OutfitReferenceVariantData? variant, int personIndex, String original,
+      int number) async {
+    final current = _outfitColorOverrides(preset, variant, personIndex)[original] ?? original;
+    final selected = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('選擇色 $number · Choose colour $number'),
+        content: SizedBox(
+          width: 600,
+          child: SingleChildScrollView(
+            child: Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: _allClothingColorOptions().map((color) {
+                final item = TagItem(id: 'unified_picker_${color[0]}',
+                    group: _objectColorGroup, zh: color[1], en: '${color[2]} object', order: 2);
+                return _colorTagChip(item, personIndex: null,
+                    selected: color[2] == current,
+                    onTap: () => Navigator.pop(dialogContext, color[2]));
+              }).toList(),
+            ),
+          ),
+        ),
+        actions: [TextButton(onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('取消 · Cancel'))],
+      ),
+    );
+    if (selected != null && mounted) {
+      _setOutfitReferenceColor(preset, variant, personIndex, original, selected);
+    }
+  }
+
+  Widget _outfitReferenceColorSlots(OutfitReferencePresetData preset,
+      OutfitReferenceVariantData? variant, int personIndex) {
+    final originals = _outfitOriginalColors(preset, variant);
+    if (originals.isEmpty) return const SizedBox.shrink();
+    final overrides = _outfitColorOverrides(preset, variant, personIndex);
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const SizedBox(height: 10),
+      const Text('套裝原色換色 · Outfit colours',
+          style: TextStyle(fontWeight: FontWeight.w800)),
+      const Text('點選色號更換；相同原色的部位會一起變色。其他部位仍可個別調整。',
+          style: TextStyle(fontSize: 12)),
+      const SizedBox(height: 6),
+      Wrap(spacing: 8, runSpacing: 6, children: [
+        for (final entry in originals.asMap().entries)
+          ActionChip(
+            key: ValueKey('outfit-color:$personIndex:${preset.id}:${entry.key}'),
+            avatar: CircleAvatar(
+              backgroundColor: _promptColorValues[overrides[entry.value] ?? entry.value] ?? Colors.grey,
+              child: Text('${entry.key + 1}', style: const TextStyle(
+                  color: Colors.white, fontWeight: FontWeight.bold,
+                  shadows: [Shadow(color: Colors.black, blurRadius: 4)])),
+            ),
+            label: Text('${entry.key + 1}：${_promptColorChinese[overrides[entry.value] ?? entry.value] ?? entry.value}'),
+            tooltip: '原色 ${_promptColorChinese[entry.value] ?? entry.value} · ${entry.value}',
+            onPressed: () => _showOutfitColorPicker(preset, variant, personIndex,
+                entry.value, entry.key + 1),
+          ),
+      ]),
+    ]);
+  }
+
   List<OutfitUnifiedPhraseSectionData> _visibleOutfitReferenceSections(
     OutfitReferencePresetData preset,
     int? personIndex,
@@ -11040,7 +11011,23 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
 
   List<TagItem> _selectedTagsForPerson(int index) {
     final ids = _personTagIds(index);
-    final tags = ids.map((id) => _tagsById[id]).whereType<TagItem>().toList();
+    final tags = ids.map((id) => _tagsById[id]).whereType<TagItem>().map((tag) {
+      if (!_isAdultEmotionStage(tag.id) || index >= _personSlots.length) return tag;
+      final overrides = _personSlots[index].emotionStageOverrides;
+      if (overrides.isEmpty) return tag;
+      final words = tag.en.split(',').map((part) => part.trim()).toList();
+      for (final entry in _emotionRefinements.entries) {
+        final value = overrides[entry.key];
+        if (value == null || (value != '__none__' &&
+            !entry.value.any((option) => option.en == value))) continue;
+        final choices = entry.value.map((option) => option.en).toSet();
+        words.removeWhere(choices.contains);
+        if (value != '__none__') words.add(value);
+      }
+      return TagItem(id: tag.id, group: tag.group, zh: tag.zh,
+          en: words.join(', '), order: tag.order, adult: tag.adult,
+          builtIn: tag.builtIn, conflictGroup: tag.conflictGroup, support: tag.support);
+    }).toList();
     tags.sort(_compareOutputTags);
     return tags;
   }
@@ -12114,92 +12101,8 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
     return null;
   }
 
-  static const _clothingColorNames = <String>[
-    'midnight blue',
-    'sapphire blue',
-    'cobalt blue',
-    'powder blue',
-    'royal blue',
-    'steel blue',
-    'pastel blue',
-    'sky blue',
-    'light blue',
-    'dark blue',
-    'navy blue-black',
-    'mustard yellow',
-    'lemon yellow',
-    'forest green',
-    'emerald green',
-    'mint green',
-    'sage green',
-    'yellow-green',
-    'light green',
-    'dark green',
-    'light yellow',
-    'dark yellow',
-    'light pink',
-    'dark pink',
-    'hot pink',
-    'light red',
-    'dark red',
-    'light gray',
-    'dark gray',
-    'slate gray',
-    'pewter',
-    'jet black',
-    'off-black',
-    'light brown',
-    'dark brown',
-    'rose gold',
-    'multicolored',
-    'blonde',
-    'black',
-    'white',
-    'crimson',
-    'scarlet',
-    'maroon',
-    'burgundy',
-    'coral',
-    'navy',
-    'turquoise',
-    'teal',
-    'azure',
-    'purple',
-    'pink',
-    'magenta',
-    'lavender',
-    'lilac',
-    'rose',
-    'red',
-    'blue',
-    'aqua',
-    'green',
-    'lime',
-    'olive',
-    'yellow',
-    'golden',
-    'amber',
-    'peach',
-    'salmon',
-    'brown',
-    'gray',
-    'charcoal',
-    'ebony',
-    'coffee',
-    'tan',
-    'camel',
-    'chocolate',
-    'chestnut',
-    'khaki',
-    'taupe',
-    'copper',
-    'ivory',
-    'cream',
-    'beige',
-    'gold',
-    'silver',
-    'orange',
-  ];
+  static final _clothingColorNames =
+      unifiedPromptColors.map((color) => color.en).toList(growable: false);
 
   List<String> _clothingColorWords(TagItem tag) {
     final value = tag.en.trim().toLowerCase();
@@ -12830,6 +12733,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
         'floral embroidery' => hasDetailColor
             ? '${color}floral embroidery on $noun'
             : 'floral embroidery on $noun',
+        'embroidered floral pattern' => '${color}embroidered floral pattern on $noun',
         'buttons' =>
           hasDetailColor ? '${color}buttons on $noun' : 'buttoned $noun',
         'heart-shaped zipper pull' =>
@@ -12851,6 +12755,15 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
     }
 
     if (kind == 'material') {
+      if (raw.toLowerCase() == 'silk sheen') {
+        return ('$zh$nounZh', '$noun with a silk sheen');
+      }
+      if (raw.toLowerCase() == 'satin sheen') {
+        return ('$zh$nounZh', '$noun with a satin sheen');
+      }
+      if (raw.toLowerCase() == 'translucent fabric') {
+        return ('$zh$nounZh', '$noun made of translucent fabric');
+      }
       return ('$zh$nounZh', '$raw $noun');
     }
 
@@ -12922,13 +12835,17 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
         final visibleSections = preset == null
             ? const <OutfitUnifiedPhraseSectionData>[]
             : _visibleOutfitReferenceSections(preset, personIndex);
-        final isVariant = _unifiedOutfitPhraseVariantForTag(base) != null;
+        final variant = _unifiedOutfitPhraseVariantForTag(base);
+        final isVariant = variant != null;
+        final colorOverrides = preset == null || personIndex == null
+            ? const <String, String>{}
+            : _outfitColorOverrides(preset, variant, personIndex);
         if (preset == null ||
             preset.unifiedPhraseSections.isEmpty ||
             isVariant) {
           result.add(_GeneratedOutputTag(
             zh: base.zh,
-            en: base.en,
+            en: recolorOutfitPhrase(base.en, colorOverrides),
             tagId: base.id,
             tagIds: [base.id],
             personIndex: personIndex,
@@ -12942,7 +12859,8 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
           }
           result.add(_GeneratedOutputTag(
             zh: '${base.zh}（${sectionLabels.join('、')}）',
-            en: visibleSections.map((section) => section.en).join(', '),
+            en: visibleSections.map((section) =>
+                recolorOutfitPhrase(section.en, colorOverrides)).join(', '),
             tagId: base.id,
             tagIds: [base.id],
             personIndex: personIndex,
@@ -23034,6 +22952,18 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
     }
     await _applyCombination(_outfitReferenceCombination(preset), personIndex);
     if (!mounted) return;
+    // Piece-based outfits use ordinary garment colour tags. Reapply any saved
+    // preset mapping after the original tags have been restored by the kit.
+    if (!preset.usesUnifiedPhrase &&
+        _personCombinationIds[personIndex]?.contains(preset.combinationId) == true) {
+      final key = _outfitColorKey(preset, null);
+      final saved = Map<String, String>.from(
+          _personSlots[personIndex].outfitReferenceColorOverrides[key] ?? const {});
+      for (final entry in saved.entries) {
+        _personSlots[personIndex].outfitReferenceColorOverrides[key]?.remove(entry.key);
+        _setOutfitReferenceColor(preset, null, personIndex, entry.key, entry.value);
+      }
+    }
     final firstScope = preset.usesUnifiedPhrase
         ? 'costume'
         : preset.pieces.map((piece) => piece.scope).cast<String?>().firstWhere(
@@ -28312,8 +28242,51 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
             ),
             if (active.isNotEmpty) ...[
               const SizedBox(height: 6),
-              Text('${active.first.detail} · ${active.first.prompt}',
+              Text('目前階段輸出 · Stage output: ${_selectedTagsForPerson(personIndex).firstWhere((tag) => tag.id == active.first.id).en}',
                   style: const TextStyle(fontSize: 12)),
+              const SizedBox(height: 8),
+              const Text('調整階段細節 · Refine stage',
+                  style: TextStyle(fontWeight: FontWeight.w700)),
+              const Text('只調整階段本身的表情，不會刪除其他手動標籤。 · Changes only the stage expression.',
+                  style: TextStyle(fontSize: 12)),
+              Wrap(
+                spacing: 10,
+                runSpacing: 6,
+                children: [
+                  for (final entry in _emotionRefinements.entries)
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 210),
+                      child: DropdownButtonFormField<String>(
+                        isExpanded: true,
+                        key: ValueKey('emotion-refinement:$personIndex:${entry.key}'),
+                        initialValue: _personSlots[personIndex].emotionStageOverrides[entry.key] == '__none__' ||
+                                entry.value.any((option) => option.en == _personSlots[personIndex].emotionStageOverrides[entry.key])
+                            ? _personSlots[personIndex].emotionStageOverrides[entry.key]
+                            : '',
+                        decoration: InputDecoration(labelText: switch (entry.key) {
+                          'eyes' => '眼神 · Eyes',
+                          'blush' => '臉紅程度 · Blush',
+                          _ => '嘴型 · Mouth',
+                        }),
+                        items: [
+                          const DropdownMenuItem(value: '', child: Text('沿用階段 · Stage default')),
+                          const DropdownMenuItem(value: '__none__', child: Text('不輸出 · None')),
+                          for (final option in entry.value)
+                            DropdownMenuItem(value: option.en, child: Text('${option.zh} · ${option.en}', overflow: TextOverflow.ellipsis)),
+                        ],
+                        onChanged: (value) => setState(() {
+                          final overrides = _personSlots[personIndex].emotionStageOverrides;
+                          if (value == null || value.isEmpty) {
+                            overrides.remove(entry.key);
+                          } else {
+                            overrides[entry.key] = value;
+                          }
+                          _persist();
+                        }),
+                      ),
+                    ),
+                ],
+              ),
             ],
           ],
         ),
@@ -29173,6 +29146,8 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
                           ),
                           const SizedBox(height: 6),
                           Text(displayedDescription),
+                          if (outfitSelected)
+                            _outfitReferenceColorSlots(preset, selectedVariant, personIndex),
                           if (preset.variants.isNotEmpty) ...[
                             const SizedBox(height: 10),
                             const Text(
