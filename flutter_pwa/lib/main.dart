@@ -17,6 +17,7 @@ import 'catalog_data.dart';
 import 'clothing_part_glyph.dart';
 import 'clothing_taxonomy.dart';
 import 'elsword_job_outfit_data.dart';
+import 'expanded_scene_data.dart';
 import 'expanded_tag_data.dart';
 import 'expression_catalog_data.dart';
 import 'hair_style_package_data.dart';
@@ -476,6 +477,13 @@ const _indoorSceneIds = <String>{
 
 bool _isScenePickerGroup(String group) =>
     group == _indoorSceneGroup || group == _outdoorSceneGroup;
+
+String? _sceneCategoryPickerGroup(TagItem tag) {
+  if (!_isScenePickerGroup(tag.group)) return null;
+  final category = sceneCategoryFor(tag.id, tag.en,
+      indoor: tag.group == _indoorSceneGroup);
+  return sceneCategoryNames[category];
+}
 
 bool _isCameraGroup(String group) => const {
       _cameraFramingGroup,
@@ -7689,11 +7697,34 @@ List<TagItem> _expandedHairStyleTags() {
   }).toList();
 }
 
-const _adultEmotionStages = <({String id, String zh, String en, String detail, String prompt})>[
-  (id: 'adult_emotion_stage_shy', zh: '羞澀初期', en: 'Shy', detail: '害羞、臉紅', prompt: 'shy, blush'),
-  (id: 'adult_emotion_stage_building', zh: '情緒升溫', en: 'Building', detail: '臉紅、半瞇眼、微張嘴', prompt: 'blush, half-closed eyes, parted lips'),
-  (id: 'adult_emotion_stage_intense', zh: '強烈反應', en: 'Intense', detail: '滿臉通紅、閉眼、張嘴', prompt: 'heavy blush, closed eyes, open mouth'),
-  (id: 'adult_emotion_stage_afterglow', zh: '放鬆餘韻', en: 'Afterglow', detail: '放鬆表情、微笑', prompt: 'relaxed expression, soft smile'),
+const _emotionBranches = <({String id, String zh, String en, String description})>[
+  (id: 'gentle', zh: '溫柔親密', en: 'Gentle affection', description: '從溫柔注視到安心放鬆 · From a tender gaze to a relaxed smile'),
+  (id: 'shy', zh: '羞澀緊張', en: 'Shy and nervous', description: '從靦腆閃躲到逐漸放鬆 · From shy hesitation to relief'),
+  (id: 'playful', zh: '俏皮主動', en: 'Playful confidence', description: '從好奇打量到自信微笑 · From curiosity to confidence'),
+  (id: 'dreamy', zh: '沉醉恍惚', en: 'Dreamy and absorbed', description: '從專注投入到平靜餘韻 · From absorbed attention to calm'),
+];
+
+const _adultEmotionStages = <({String id, String branch, String zh, String en, String detail, String prompt})>[
+  (id: 'adult_emotion_stage_shy', branch: 'basic', zh: '羞澀初期', en: 'Shy', detail: '害羞、臉紅', prompt: 'shy, blush'),
+  (id: 'adult_emotion_stage_building', branch: 'basic', zh: '情緒升溫', en: 'Building', detail: '臉紅、半瞇眼、微張嘴', prompt: 'blush, half-closed eyes, parted lips'),
+  (id: 'adult_emotion_stage_intense', branch: 'basic', zh: '強烈反應', en: 'Intense', detail: '滿臉通紅、閉眼、張嘴', prompt: 'heavy blush, closed eyes, open mouth'),
+  (id: 'adult_emotion_stage_afterglow', branch: 'basic', zh: '放鬆餘韻', en: 'Afterglow', detail: '放鬆表情、微笑', prompt: 'relaxed expression, soft smile'),
+  (id: 'adult_emotion_stage_gentle_1', branch: 'gentle', zh: '1・溫柔注視', en: '1 · Tender gaze', detail: '溫柔注視、淡淡微笑', prompt: 'tender expression, looking at viewer, soft smile'),
+  (id: 'adult_emotion_stage_gentle_2', branch: 'gentle', zh: '2・親近臉紅', en: '2 · Affectionate blush', detail: '眼神柔和、微微臉紅、微笑', prompt: 'affectionate expression, half-closed eyes, light blush, soft smile'),
+  (id: 'adult_emotion_stage_gentle_3', branch: 'gentle', zh: '3・安心依戀', en: '3 · Trusting closeness', detail: '閉眼、臉紅、嘴唇微張', prompt: 'tender expression, closed eyes, blush, parted lips'),
+  (id: 'adult_emotion_stage_gentle_4', branch: 'gentle', zh: '4・溫暖餘韻', en: '4 · Warm afterglow', detail: '放鬆閉眼、溫柔微笑、淡淡臉紅', prompt: 'content expression, closed eyes, light blush, soft smile'),
+  (id: 'adult_emotion_stage_shy_1', branch: 'shy', zh: '1・靦腆試探', en: '1 · Bashful hesitation', detail: '害羞地移開視線、微微臉紅', prompt: 'shy, averted gaze, light blush'),
+  (id: 'adult_emotion_stage_shy_2', branch: 'shy', zh: '2・緊張臉紅', en: '2 · Nervous blush', detail: '緊張地低頭、臉紅、閉嘴', prompt: 'nervous, looking down, blush, closed mouth'),
+  (id: 'adult_emotion_stage_shy_3', branch: 'shy', zh: '3・慌亂加深', en: '3 · Flustered reaction', detail: '慌亂、臉頰通紅、半閉眼、嘴唇微張', prompt: 'flustered, heavy blush, half-closed eyes, parted lips'),
+  (id: 'adult_emotion_stage_shy_4', branch: 'shy', zh: '4・害羞平復', en: '4 · Shy relief', detail: '害羞但逐漸放鬆、閉眼微笑', prompt: 'shy, relieved expression, closed eyes, soft smile'),
+  (id: 'adult_emotion_stage_playful_1', branch: 'playful', zh: '1・好奇打量', en: '1 · Curious glance', detail: '好奇注視、微微笑', prompt: 'curious, looking at viewer, soft smile'),
+  (id: 'adult_emotion_stage_playful_2', branch: 'playful', zh: '2・俏皮試探', en: '2 · Playful teasing', detail: '俏皮眨眼、帶著笑意', prompt: 'playful, wink, smile'),
+  (id: 'adult_emotion_stage_playful_3', branch: 'playful', zh: '3・自信靠近', en: '3 · Confident approach', detail: '自信地注視、露出笑容', prompt: 'confident, looking at viewer, grin'),
+  (id: 'adult_emotion_stage_playful_4', branch: 'playful', zh: '4・滿足微笑', en: '4 · Satisfied smile', detail: '滿足地半閉眼、帶著笑意', prompt: 'satisfied expression, half-closed eyes, smile'),
+  (id: 'adult_emotion_stage_dreamy_1', branch: 'dreamy', zh: '1・專注凝視', en: '1 · Absorbed gaze', detail: '專注注視、嘴唇微張', prompt: 'absorbed expression, looking at viewer, parted lips'),
+  (id: 'adult_emotion_stage_dreamy_2', branch: 'dreamy', zh: '2・迷離投入', en: '2 · Dreamy attention', detail: '迷離半閉眼、微微臉紅', prompt: 'dreamy expression, half-closed eyes, light blush'),
+  (id: 'adult_emotion_stage_dreamy_3', branch: 'dreamy', zh: '3・沉醉反應', en: '3 · Overwhelmed expression', detail: '閉眼、臉頰通紅、嘴唇微張', prompt: 'overwhelmed expression, closed eyes, heavy blush, parted lips'),
+  (id: 'adult_emotion_stage_dreamy_4', branch: 'dreamy', zh: '4・平靜餘韻', en: '4 · Peaceful afterglow', detail: '平靜閉眼、帶著微笑', prompt: 'peaceful expression, closed eyes, soft smile'),
 ];
 
 const _emotionRefinements = <String, List<({String zh, String en})>>{
@@ -7702,17 +7733,26 @@ const _emotionRefinements = <String, List<({String zh, String en})>>{
     (zh: '半閉眼', en: 'half-closed eyes'),
     (zh: '睜眼', en: 'open eyes'),
     (zh: '眼眶泛淚', en: 'eyes glistening with tears'),
+    (zh: '移開視線', en: 'averted gaze'),
+    (zh: '低頭看', en: 'looking down'),
+    (zh: '看向觀眾', en: 'looking at viewer'),
+    (zh: '驚訝睜大眼', en: 'wide-eyed'),
+    (zh: '眨眼', en: 'wink'),
   ],
   'blush': [
     (zh: '微微臉紅', en: 'light blush'),
     (zh: '臉紅', en: 'blush'),
     (zh: '滿臉通紅', en: 'heavy blush'),
+    (zh: '臉頰泛粉', en: 'pink cheeks'),
   ],
   'mouth': [
     (zh: '閉嘴', en: 'closed mouth'),
     (zh: '微張嘴唇', en: 'parted lips'),
     (zh: '張嘴', en: 'open mouth'),
     (zh: '微笑', en: 'soft smile'),
+    (zh: '笑容', en: 'smile'),
+    (zh: '露齒笑', en: 'grin'),
+    (zh: '抿嘴', en: 'pursed lips'),
   ],
 };
 
@@ -9805,6 +9845,16 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
     ...clothingOverallTags,
     ...attachedStandaloneTags,
   ].map(_catalogTag).toList();
+  late final List<TagItem> _expandedSceneTags = expandedScenes
+      .map((scene) => TagItem(
+            id: scene.id,
+            group: scene.indoor ? _indoorSceneGroup : _outdoorSceneGroup,
+            zh: scene.zh,
+            en: scene.en,
+            order: 9,
+            support: 'description',
+          ))
+      .toList();
   late final List<TagItem> _scopedClothingTags = _createScopedClothingTags();
   // The corresponding picker entries were removed because BetterWaifu rejects
   // urination prompts. Keep this migration list so older local selections,
@@ -9863,6 +9913,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
   Map<String, TagItem>? _tagByIdCache;
   Map<String, TagItem>? _tagByEnglishCache;
   Map<String, List<TagItem>>? _tagsByGroupCache;
+  Map<String, List<TagItem>>? _scenesByPickerGroupCache;
   Map<String, List<TagItem>>? _clothingBasesByDisplayGroupCache;
   Set<String>? _hiddenTaxonomyDuplicateIdsCache;
   List<TagItem>? _allClothingWearTagsCache;
@@ -9973,6 +10024,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
       ..._unifiedOutfitPhraseTags,
       ..._outfitReferenceContextPhraseTags,
       ..._supplemental,
+      ..._expandedSceneTags,
       ..._scopedClothingTags,
       ...catalogTraitTags,
       ...animalTraitHairColorTags,
@@ -10030,6 +10082,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
     final byId = <String, TagItem>{};
     final byEnglish = <String, TagItem>{};
     final byGroup = <String, List<TagItem>>{};
+    final scenesByPickerGroup = <String, List<TagItem>>{};
     final clothingByDisplayGroup = <String, List<TagItem>>{};
     final allWear = <TagItem>[];
     final legacyClothingKeys = <String>{};
@@ -10039,6 +10092,12 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
       final englishKey = _englishTagKey(tag.en);
       if (englishKey.isNotEmpty) byEnglish.putIfAbsent(englishKey, () => tag);
       byGroup.putIfAbsent(tag.group, () => <TagItem>[]).add(tag);
+      final scenePickerGroup = _sceneCategoryPickerGroup(tag);
+      if (scenePickerGroup != null) {
+        scenesByPickerGroup
+            .putIfAbsent(scenePickerGroup, () => <TagItem>[])
+            .add(tag);
+      }
       if (_isClothingBaseTag(tag)) {
         final displayGroup = _clothingBaseDisplayGroup(tag);
         clothingByDisplayGroup
@@ -10068,6 +10127,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
     _tagByIdCache = byId;
     _tagByEnglishCache = byEnglish;
     _tagsByGroupCache = byGroup;
+    _scenesByPickerGroupCache = scenesByPickerGroup;
     _clothingBasesByDisplayGroupCache = clothingByDisplayGroup;
     _allClothingWearTagsCache = allWear;
     _hiddenTaxonomyDuplicateIdsCache = tags
@@ -10625,6 +10685,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
     _tagByIdCache = null;
     _tagByEnglishCache = null;
     _tagsByGroupCache = null;
+    _scenesByPickerGroupCache = null;
     _clothingBasesByDisplayGroupCache = null;
     _hiddenTaxonomyDuplicateIdsCache = null;
     _allClothingWearTagsCache = null;
@@ -10663,6 +10724,9 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
 
   List<TagItem> _tagsForPickerGroup(String group) {
     _allTags;
+    if (sceneCategoryNames.containsValue(group)) {
+      return _scenesByPickerGroupCache![group] ?? const <TagItem>[];
+    }
     final wearPickerSlot = _clothingWearPickerSlot(group);
     if (wearPickerSlot != null) {
       return _allClothingWearTagsCache!
@@ -10754,6 +10818,10 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
     }
     return _tagsByGroupCache![group] ?? const <TagItem>[];
   }
+
+  @visibleForTesting
+  Set<String> debugSceneIdsForCategory(String group) =>
+      _tagsForPickerGroup(group).map((tag) => tag.id).toSet();
 
   List<TagItem> _tagsForPickerGroups(Iterable<String> groups) {
     final unique = <String, TagItem>{};
@@ -24348,6 +24416,11 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
   }
 
   Color _pickerLayerTone(String group) {
+    if (sceneCategoryNames.containsValue(group)) {
+      return group.startsWith('室內')
+          ? const Color(0xff38bdf8)
+          : const Color(0xff4ade80);
+    }
     const poseTones = <String, Color>{
       '姿勢': Color(0xffa78bfa),
       '站立與蹲姿': Color(0xfffbbf24),
@@ -25491,6 +25564,11 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
       final objectCategoryMatch = objectPickerGroup == activeGroup;
       final objectInPickerGroups =
           objectPickerGroup != null && groups.contains(objectPickerGroup);
+      final scenePickerGroup = _sceneCategoryPickerGroup(tag);
+      final sceneCategoryMatch =
+          scenePickerGroup != null && scenePickerGroup == activeGroup;
+      final sceneInPickerGroups =
+          scenePickerGroup != null && groups.contains(scenePickerGroup);
       final equipmentArmorMatch =
           activeGroup == _equipmentArmorGroup && _isEquipmentArmorTag(tag);
       final equipmentArmorInPickerGroups =
@@ -25531,6 +25609,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
           ? clothingBaseDisplayMatch
           : tag.group == activeGroup ||
               objectCategoryMatch ||
+              sceneCategoryMatch ||
               equipmentArmorMatch ||
               breastCategoryMatch ||
               staticFaceAppearanceMatch ||
@@ -25539,6 +25618,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
           ? pickerTagIds.contains(tag.id)
           : (groups.contains(tag.group) ||
                   objectInPickerGroups ||
+                  sceneInPickerGroups ||
                   equipmentArmorInPickerGroups ||
                   breastInPickerGroups ||
                   staticFaceInPickerGroups ||
@@ -25550,6 +25630,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
                   faceExpressionInSubgroup) &&
               (activeGroup == null ||
                   directActiveGroupMatch ||
+                  sceneCategoryMatch ||
                   equipmentArmorMatch ||
                   allClothingWear ||
                   hairColorInHairGroup ||
@@ -26567,6 +26648,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
 
     final maxOptionsHeight =
         MediaQuery.sizeOf(context).height < 720 ? 360.0 : 520.0;
+    final hasSceneCategories = groups.any(sceneCategoryNames.containsValue);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -26580,9 +26662,13 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
         ),
         const SizedBox(height: 5),
         _uniformButtonGrid(
-          minItemWidth: verticalGroups ? 220 : 132,
-          itemHeight: verticalGroups ? 58 : 52,
-          maxColumns: verticalGroups ? 1 : 6,
+          minItemWidth: verticalGroups ? 220 :
+              hasSceneCategories
+                  ? (MediaQuery.sizeOf(context).width < 600 ? 120 : 195)
+                  : 132,
+          itemHeight: verticalGroups ? 58 : hasSceneCategories ? 70 : 52,
+          maxColumns: verticalGroups ? 1 :
+              hasSceneCategories ? 4 : 6,
           children: groups.map((group) {
             final selectedCount = selectedCountForGroup(group);
             final tone = _pickerLayerTone(group);
@@ -26594,7 +26680,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
                   Text(
                     _wizardGroupLabel(group),
                     softWrap: true,
-                    maxLines: 1,
+                    maxLines: hasSceneCategories ? 2 : 1,
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.center,
                     style: TextStyle(
@@ -26776,11 +26862,13 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
             children: [
               const Icon(Icons.sell_outlined, size: 17),
               const SizedBox(width: 6),
-              Text(
-                tagQuery.trim().isEmpty
-                    ? '此區可加入 ${allInPickerGroups.length} 個標籤'
-                    : '搜尋結果 ${visible.length}／${allInPickerGroups.length} 個',
-                style: const TextStyle(fontWeight: FontWeight.w700),
+              Expanded(
+                child: Text(
+                  tagQuery.trim().isEmpty
+                      ? '此區可加入 ${allInPickerGroups.length} 個標籤'
+                      : '搜尋結果 ${visible.length}／${allInPickerGroups.length} 個',
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
               ),
             ],
           ),
@@ -28258,6 +28346,18 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
   Widget _adultEmotionStagePicker(int personIndex) {
     final selected = _personTagIds(personIndex);
     final active = _adultEmotionStages.where((stage) => selected.contains(stage.id));
+    Widget stageChip(({String id, String branch, String zh, String en, String detail, String prompt}) stage) =>
+        ChoiceChip(
+          key: ValueKey('adult-emotion-stage:$personIndex:${stage.id}'),
+          label: Text('${stage.zh} · ${stage.en}'),
+          tooltip: '${stage.detail} · ${stage.prompt}',
+          selected: selected.contains(stage.id),
+          onSelected: (value) => setState(() {
+            selected.removeWhere(_isAdultEmotionStage);
+            if (value) selected.add(stage.id);
+            _persist();
+          }),
+        );
     return Card(
       key: ValueKey('adult-emotion-stage:$personIndex'),
       margin: const EdgeInsets.only(top: 10),
@@ -28272,26 +28372,43 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
             const Text('可搭配已選的成人動作；每位人物獨立設定。再次點選可取消，不會更改其他動作或表情。\nPair with selected adult actions. Each character has an independent stage; tap again to clear it.',
                 style: TextStyle(fontSize: 12)),
             const SizedBox(height: 8),
+            const Text('基本階段 · Basic stages',
+                style: TextStyle(fontWeight: FontWeight.w700)),
             Wrap(
               spacing: 8,
               runSpacing: 4,
               children: [
-                for (final stage in _adultEmotionStages)
-                  ChoiceChip(
-                    key: ValueKey('adult-emotion-stage:$personIndex:${stage.id}'),
-                    label: Text('${stage.zh} · ${stage.en}'),
-                    tooltip: '${stage.detail} · ${stage.prompt}',
-                    selected: selected.contains(stage.id),
-                    onSelected: (value) => setState(() {
-                      selected.removeWhere(_isAdultEmotionStage);
-                      if (value) selected.add(stage.id);
-                      _persist();
-                    }),
-                  ),
+                for (final stage in _adultEmotionStages.where((stage) => stage.branch == 'basic'))
+                  stageChip(stage),
               ],
             ),
+            for (final branch in _emotionBranches)
+              ExpansionTile(
+                key: PageStorageKey('emotion-branch:$personIndex:${branch.id}'),
+                initiallyExpanded: active.any((stage) => stage.branch == branch.id),
+                tilePadding: EdgeInsets.zero,
+                childrenPadding: const EdgeInsets.only(bottom: 8),
+                title: Text('${branch.zh} · ${branch.en}',
+                    style: const TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: Text(branch.description, style: const TextStyle(fontSize: 12)),
+                children: [
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      children: [
+                        for (final stage in _adultEmotionStages.where((stage) => stage.branch == branch.id))
+                          stageChip(stage),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             if (active.isNotEmpty) ...[
               const SizedBox(height: 6),
+              Text('階段說明：${active.first.detail} · ${active.first.en}',
+                  style: const TextStyle(fontSize: 12)),
               Text('目前階段輸出 · Stage output: ${_selectedTagsForPerson(personIndex).firstWhere((tag) => tag.id == active.first.id).en}',
                   style: const TextStyle(fontSize: 12)),
               const SizedBox(height: 8),
@@ -33056,8 +33173,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
               ),
               _stepTagPicker(
                 [
-                  _indoorSceneGroup,
-                  _outdoorSceneGroup,
+                  ...sceneCategoryNames.values,
                   _outdoorTimeGroup,
                   ..._sceneEffectPickerGroups,
                   _cameraFramingGroup,
