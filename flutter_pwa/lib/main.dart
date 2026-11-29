@@ -8376,8 +8376,6 @@ List<TagItem> _seedTags() => [
           'sleeves', 'top_sleeve_color'),
       ..._clothingColorTags('top_color', '上衣顏色', '上衣', 'top', 'top_color'),
       ..._clothingColorTags(
-          'bottom_color', '下身顏色', '下身', 'bottoms', 'bottom_color'),
-      ..._clothingColorTags(
           'pants_color', '褲子顏色', '褲子', 'pants color', 'pants_color'),
       ..._clothingColorTags(
           'shorts_color', '短褲顏色', '短褲', 'shorts color', 'shorts_color'),
@@ -8408,8 +8406,6 @@ List<TagItem> _seedTags() => [
       ..._clothingColorShadeTags(
           'top_shade_color', '上衣顏色', '上衣', 'top', 'top_color'),
       ..._clothingColorShadeTags(
-          'bottom_shade_color', '下身顏色', '下身', 'bottoms', 'bottom_color'),
-      ..._clothingColorShadeTags(
           'pants_shade_color', '褲子顏色', '褲子', 'pants color', 'pants_color'),
       ..._clothingColorShadeTags(
           'shorts_shade_color', '短褲顏色', '短褲', 'shorts color', 'shorts_color'),
@@ -8438,8 +8434,6 @@ List<TagItem> _seedTags() => [
           'clothing_trim_color', '服裝邊線色', '邊線', 'clothing_trim_color'),
       ..._clothingTrimColorTags(
           'top_trim_color', '上衣邊線色', '邊線', 'top_trim_color'),
-      ..._clothingTrimColorTags(
-          'bottom_trim_color', '下身邊線色', '邊線', 'bottom_trim_color'),
       ..._clothingTrimColorTags(
           'pants_trim_color', '褲子邊線色', '邊線', 'pants_trim_color'),
       ..._clothingTrimColorTags(
@@ -14807,7 +14801,8 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
   /// Older versions stored pants, shorts, and skirts in one shared colour
   /// channel. Copy that colour into every selected lower-body garment so old
   /// saved prompts keep their appearance while all future edits stay separate.
-  void _migrateLegacyLowerBodyColorIds(Set<String> ids) {
+  bool _migrateLegacyLowerBodyColorIds(Set<String> ids) {
+    var changed = false;
     final scopes = ids
         .map((id) => _tagsById[id])
         .whereType<TagItem>()
@@ -14816,6 +14811,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
         .whereType<String>()
         .where(const {'pants', 'shorts', 'skirt'}.contains)
         .toSet();
+    if (scopes.isEmpty) return false;
     for (final id in ids.toList()) {
       String? color;
       String? channel;
@@ -14830,12 +14826,30 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
         channel = 'color';
       }
       if (color == null || color.isEmpty || channel == null) continue;
-      ids.remove(id);
+      var fullyMigrated = true;
       for (final scope in scopes) {
         final migratedId = '${scope}_${channel}_$color';
-        if (_tagsById.containsKey(migratedId)) ids.add(migratedId);
+        final migrated = _tagsById[migratedId];
+        if (migrated == null) {
+          fullyMigrated = false;
+          continue;
+        }
+        // An explicit colour in the destination already represents a user
+        // choice. Never replace it with an old shared lower-body colour.
+        final conflicts = ids.where((existingId) {
+          final existing = _tagsById[existingId];
+          return existing != null && existing.group == migrated.group &&
+              existingId != migratedId;
+        });
+        if (conflicts.isNotEmpty) {
+          fullyMigrated = false;
+          continue;
+        }
+        changed = ids.add(migratedId) || changed;
       }
+      if (fullyMigrated) changed = ids.remove(id) || changed;
     }
+    return changed;
   }
 
   bool _removeRetiredUrinationTagIds(Set<String> ids) {
@@ -15438,11 +15452,13 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
       }
       _migrateConsolidatedWearTagIds(_selectedIds);
       _migrateClothingTaxonomyTagIds(_selectedIds);
-      _migrateLegacyLowerBodyColorIds(_selectedIds);
+      restoredDuplicatesMigrated =
+          _migrateLegacyLowerBodyColorIds(_selectedIds) || restoredDuplicatesMigrated;
       for (final ids in _personSelectedIds.values) {
         _migrateConsolidatedWearTagIds(ids);
         _migrateClothingTaxonomyTagIds(ids);
-        _migrateLegacyLowerBodyColorIds(ids);
+        restoredDuplicatesMigrated =
+            _migrateLegacyLowerBodyColorIds(ids) || restoredDuplicatesMigrated;
         restoredDuplicatesMigrated =
             _migrateOutfitReferenceContextPhrases(ids) ||
                 restoredDuplicatesMigrated;
@@ -15450,7 +15466,8 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
       for (final combination in _combinations) {
         final migrated = combination.tagIds.toSet();
         _migrateClothingTaxonomyTagIds(migrated);
-        _migrateLegacyLowerBodyColorIds(migrated);
+        restoredDuplicatesMigrated =
+            _migrateLegacyLowerBodyColorIds(migrated) || restoredDuplicatesMigrated;
         combination.tagIds
           ..clear()
           ..addAll(migrated);
@@ -18622,6 +18639,11 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
         _removeOrphanedClothingConfiguration(targetIds, replacement);
       }
       targetIds.add(tag.id);
+      if (_isClothingBaseTag(tag)) {
+        // An old colour can be stored before a lower-body garment is chosen.
+        // Apply its migration when a compatible garment is selected later.
+        _migrateLegacyLowerBodyColorIds(targetIds);
+      }
       if (personIndex != null) {
         if (_isAllOutfitScatteredTag(tag)) {
           // A newly applied kit always begins with every selectable garment on
