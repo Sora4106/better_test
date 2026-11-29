@@ -7136,6 +7136,7 @@ const _promptColorTypeOrder = <String>[
   'crimson',
   'red',
   'scarlet',
+  'vermilion red',
   'light red',
   'red-brown',
   'red-violet',
@@ -7147,6 +7148,7 @@ const _promptColorTypeOrder = <String>[
   'hot pink',
   'magenta',
   'pink',
+  'sakura pink',
   'light pink',
   'peach',
   'rose gold',
@@ -7157,6 +7159,7 @@ const _promptColorTypeOrder = <String>[
   'chocolate',
   'chestnut',
   'brown',
+  'caramel brown',
   'orange-brown',
   'copper',
   'orange',
@@ -7173,6 +7176,7 @@ const _promptColorTypeOrder = <String>[
   'yellow',
   'golden',
   'gold',
+  'champagne gold',
   'blonde',
   'amber',
   'lemon yellow',
@@ -7216,10 +7220,12 @@ const _promptColorTypeOrder = <String>[
   'two-tone blue',
 
   // Purple.
+  'dark violet',
   'dark purple',
   'purple',
   'violet',
   'lavender',
+  'light lavender',
   'lilac',
 
   // Mixed colours always stay at the end.
@@ -7465,18 +7471,12 @@ List<TagItem> _accessoryPositionTags() => _extraFeaturePositionTags()
         ))
     .toList();
 
-List<TagItem> _hairColorShadeTags() {
-  return _sortPromptColorOptions([
-    ..._clothingColorShades,
-    ..._clothingColors.where((color) =>
-        const {'gray', 'gold', 'multicolored'}.contains(color[0]))
-        .map((color) => [color[0], color[1], color[0]]),
-  ])
-      .where((color) => color[0] != 'blonde')
+List<TagItem> _hairColorTags() {
+  return _allClothingColorOptions()
       .map((color) => _tag(
             'trait_${color[0]}_hair',
             '\u9AEE\u8272',
-            '${color[1]}\u9AEE',
+            '${color[1].replaceFirst(RegExp(r'色$'), '')}\u9AEE',
             '${color[2]} hair',
             1,
             conflictGroup: 'hair_color',
@@ -7743,31 +7743,7 @@ List<TagItem> _seedTags() => [
       _tag('trait_short_hair', '髮長', '俐落短髮', 'cropped hair', 1,
           conflictGroup: 'hair_length'),
       _tag('trait_hair_between_eyes', '髮型', '瀏海遮眼', 'hair between eyes', 1),
-      _tag('trait_blonde_hair', '髮色', '金髮', 'blonde hair', 1,
-          conflictGroup: 'hair_color'),
-      _tag('trait_black_hair', '髮色', '黑髮', 'black hair', 1,
-          conflictGroup: 'hair_color'),
-      _tag('trait_silver_hair', '髮色', '銀髮', 'silver hair', 1,
-          conflictGroup: 'hair_color'),
-      _tag('trait_blue_hair', '髮色', '藍髮', 'blue hair', 1,
-          conflictGroup: 'hair_color'),
-      _tag('trait_red_hair', '髮色', '紅髮', 'red hair', 1,
-          conflictGroup: 'hair_color'),
-      _tag('trait_pink_hair', '髮色', '粉紅髮', 'pink hair', 1,
-          conflictGroup: 'hair_color'),
-      _tag('trait_purple_hair', '髮色', '紫髮', 'purple hair', 1,
-          conflictGroup: 'hair_color'),
-      _tag('trait_white_hair', '髮色', '白髮', 'white hair', 1,
-          conflictGroup: 'hair_color'),
-      _tag('trait_brown_hair', '髮色', '棕髮', 'brown hair', 1,
-          conflictGroup: 'hair_color'),
-      _tag('trait_green_hair', '髮色', '綠髮', 'green hair', 1,
-          conflictGroup: 'hair_color'),
-      _tag('trait_orange_hair', '髮色', '橘髮', 'orange hair', 1,
-          conflictGroup: 'hair_color'),
-      _tag('trait_yellow_hair', '髮色', '黃髮', 'yellow hair', 1,
-          conflictGroup: 'hair_color'),
-      ..._hairColorShadeTags(),
+      ..._hairColorTags(),
       ..._animalTraitColorTags(),
       ..._wingColorTags(),
       ..._eyeColorTags(),
@@ -8400,6 +8376,8 @@ List<TagItem> _seedTags() => [
           'sleeves', 'top_sleeve_color'),
       ..._clothingColorTags('top_color', '上衣顏色', '上衣', 'top', 'top_color'),
       ..._clothingColorTags(
+          'bottom_color', '下身顏色', '下身', 'bottoms', 'bottom_color'),
+      ..._clothingColorTags(
           'pants_color', '褲子顏色', '褲子', 'pants color', 'pants_color'),
       ..._clothingColorTags(
           'shorts_color', '短褲顏色', '短褲', 'shorts color', 'shorts_color'),
@@ -8430,6 +8408,8 @@ List<TagItem> _seedTags() => [
       ..._clothingColorShadeTags(
           'top_shade_color', '上衣顏色', '上衣', 'top', 'top_color'),
       ..._clothingColorShadeTags(
+          'bottom_shade_color', '下身顏色', '下身', 'bottoms', 'bottom_color'),
+      ..._clothingColorShadeTags(
           'pants_shade_color', '褲子顏色', '褲子', 'pants color', 'pants_color'),
       ..._clothingColorShadeTags(
           'shorts_shade_color', '短褲顏色', '短褲', 'shorts color', 'shorts_color'),
@@ -8458,6 +8438,8 @@ List<TagItem> _seedTags() => [
           'clothing_trim_color', '服裝邊線色', '邊線', 'clothing_trim_color'),
       ..._clothingTrimColorTags(
           'top_trim_color', '上衣邊線色', '邊線', 'top_trim_color'),
+      ..._clothingTrimColorTags(
+          'bottom_trim_color', '下身邊線色', '邊線', 'bottom_trim_color'),
       ..._clothingTrimColorTags(
           'pants_trim_color', '褲子邊線色', '邊線', 'pants_trim_color'),
       ..._clothingTrimColorTags(
@@ -10288,34 +10270,17 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
   Future<void> _showOutfitColorPicker(OutfitReferencePresetData preset,
       OutfitReferenceVariantData? variant, int personIndex, String original,
       int number) async {
-    final current = _outfitColorOverrides(preset, variant, personIndex)[original] ?? original;
-    final selected = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text('選擇色 $number · Choose colour $number'),
-        content: SizedBox(
-          width: 600,
-          child: SingleChildScrollView(
-            child: Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: _allClothingColorOptions().map((color) {
-                final item = TagItem(id: 'unified_picker_${color[0]}',
-                    group: _objectColorGroup, zh: color[1], en: '${color[2]} object', order: 2);
-                return _colorTagChip(item, personIndex: null,
-                    selected: color[2] == current,
-                    onTap: () => Navigator.pop(dialogContext, color[2]));
-              }).toList(),
-            ),
-          ),
-        ),
-        actions: [TextButton(onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('取消 · Cancel'))],
-      ),
+    final choices = _allClothingColorOptions().map((color) => TagItem(
+        id: 'unified_picker_${color[0]}', group: _objectColorGroup,
+        zh: color[1], en: '${color[2]} object', order: 2)).toList();
+    await _showSharedColorPalette(
+      title: '套裝色 $number', choices: choices, closeOnSelect: true,
+      selectedOrder: (choice) => _clothingColorChoiceKey(choice) ==
+              (_outfitColorOverrides(preset, variant, personIndex)[original] ?? original)
+          ? 1 : 0,
+      onSelect: (choice) async => _setOutfitReferenceColor(
+          preset, variant, personIndex, original, _clothingColorChoiceKey(choice)),
     );
-    if (selected != null && mounted) {
-      _setOutfitReferenceColor(preset, variant, personIndex, original, selected);
-    }
   }
 
   Widget _outfitReferenceColorSlots(OutfitReferencePresetData preset,
@@ -12150,27 +12115,10 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
   }
 
   String _clothingColorChinesePrefix(TagItem tag) {
-    const colors = <String, String>{
-      'multicolored': '多彩',
-      'black': '黑色',
-      'white': '白色',
-      'red': '紅色',
-      'blue': '藍色',
-      'aqua': '水藍色',
-      'pink': '粉紅色',
-      'purple': '紫色',
-      'green': '綠色',
-      'yellow': '黃色',
-      'brown': '棕色',
-      'gray': '灰色',
-      'gold': '金色',
-      'silver': '銀色',
-      'orange': '橘色',
-    };
     final words = _clothingColorWords(tag);
     if (words.isEmpty) return tag.zh;
     return words
-        .map((word) => _promptColorChinese[word] ?? colors[word] ?? word)
+        .map((word) => _promptColorChinese[word] ?? word)
         .join('與');
   }
 
@@ -24764,6 +24712,111 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
     );
   }
 
+  /// Every colour entry point opens this same palette. The group-specific tag
+  /// is retained underneath so saved IDs and each part's output stay intact.
+  Future<void> _showSharedColorPalette({
+    required String title,
+    required List<TagItem> choices,
+    required int Function(TagItem) selectedOrder,
+    required Future<void> Function(TagItem) onSelect,
+    bool closeOnSelect = false,
+  }) async {
+    final byColor = <String, TagItem>{};
+    for (final choice in choices) {
+      byColor.putIfAbsent(_clothingColorChoiceKey(choice), () => choice);
+    }
+    final options = _allClothingColorOptions()
+        .where((color) => byColor.containsKey(color[2]))
+        .toList();
+    var query = '';
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, refresh) => AlertDialog(
+          title: Text('共用色表 · $title'),
+          content: SizedBox(
+            width: 680,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  decoration: const InputDecoration(
+                    prefixIcon: Icon(Icons.search),
+                    hintText: '搜尋顏色 · Search colours',
+                  ),
+                  onChanged: (value) => refresh(() => query = value.trim().toLowerCase()),
+                ),
+                const SizedBox(height: 8),
+                Flexible(
+                  child: SingleChildScrollView(
+                    child: Wrap(
+                      spacing: 5,
+                      runSpacing: 8,
+                      children: [
+                        for (final color in options)
+                          if (query.isEmpty ||
+                              color[1].toLowerCase().contains(query) ||
+                              color[2].toLowerCase().contains(query))
+                            SizedBox(
+                              width: 94,
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  _colorTagChip(
+                                    byColor[color[2]]!,
+                                    personIndex: null,
+                                    selected: selectedOrder(byColor[color[2]]!) > 0,
+                                    colorOrder: selectedOrder(byColor[color[2]]!),
+                                    onTap: () async {
+                                      await onSelect(byColor[color[2]]!);
+                                      if (!dialogContext.mounted) return;
+                                      if (closeOnSelect) {
+                                        Navigator.pop(dialogContext);
+                                      } else {
+                                        refresh(() {});
+                                      }
+                                    },
+                                  ),
+                                  Text('${color[1]} · ${color[2]}',
+                                      textAlign: TextAlign.center,
+                                      style: const TextStyle(fontSize: 10)),
+                                ],
+                              ),
+                            ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('完成 · Done')),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _sharedColorPaletteButton({
+    required String title,
+    required List<TagItem> choices,
+    required int Function(TagItem) selectedOrder,
+    required Future<void> Function(TagItem) onSelect,
+    bool closeOnSelect = false,
+  }) => OutlinedButton.icon(
+        icon: const Icon(Icons.palette_outlined),
+        label: const Text('開啟共用色表 · Shared colour palette'),
+        onPressed: () => _showSharedColorPalette(
+          title: title,
+          choices: choices,
+          selectedOrder: selectedOrder,
+          onSelect: onSelect,
+          closeOnSelect: closeOnSelect,
+        ),
+      );
+
   Widget _clothingColorPairControl(int personIndex, List<TagItem> bases) {
     if (personIndex < 0 ||
         personIndex >= _personSlots.length ||
@@ -24867,33 +24920,19 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
               style: TextStyle(fontSize: 11),
             ),
             const SizedBox(height: 10),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: choices.map((choice) {
-                final isMain =
-                    main != null && _isSameClothingColorChoice(main, choice);
-                final isSecondary = secondary != null &&
-                    _isSameClothingColorChoice(secondary, choice);
-                final order = isSecondary ? 2 : (isMain ? 1 : 0);
-                return _colorTagChip(
-                  choice,
-                  personIndex: personIndex,
-                  selected: order > 0,
-                  colorOrder: order,
-                  colorOrderLabel: order == 1
-                      ? '色 1（主色）'
-                      : order == 2
-                          ? '色 2（次色）'
-                          : null,
-                  onTap: () => _toggleClothingColorPair(
-                    personIndex,
-                    mainGroup,
-                    secondaryGroup,
-                    choice,
-                  ),
-                );
-              }).toList(),
+            _sharedColorPaletteButton(
+              title: '${base.zh}：主色／次色',
+              choices: choices,
+              selectedOrder: (choice) {
+                final current = _selectedTagsForPerson(personIndex);
+                final first = _selectedClothingColorForGroup(current, mainGroup);
+                final second = _selectedClothingColorForGroup(current, secondaryGroup);
+                if (second != null && _isSameClothingColorChoice(second, choice)) return 2;
+                if (first != null && _isSameClothingColorChoice(first, choice)) return 1;
+                return 0;
+              },
+              onSelect: (choice) async => _toggleClothingColorPair(
+                  personIndex, mainGroup, secondaryGroup, choice),
             ),
           ],
         ],
@@ -25023,24 +25062,15 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
             ],
           ),
           const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: choices.map((choice) {
-              final isMain =
-                  main != null && _isSameClothingColorChoice(main, choice);
-              final isSecondary = secondary != null &&
-                  _isSameClothingColorChoice(secondary, choice);
-              final order = isSecondary ? 2 : (isMain ? 1 : 0);
-              return _colorTagChip(
-                choice,
-                personIndex: personIndex,
-                selected: order > 0,
-                colorOrder: order,
-                colorOrderLabel: order == 1 ? '色 1（整套主色）' : '色 2（整套次色）',
-                onTap: () => _toggleOutfitPaletteColor(personIndex, choice),
-              );
-            }).toList(),
+          _sharedColorPaletteButton(
+            title: '整套配色', choices: choices,
+            selectedOrder: (choice) {
+              final key = _clothingColorChoiceKey(choice);
+              if (slot.outfitPaletteSecondaryColorKey == key) return 2;
+              if (slot.outfitPaletteMainColorKey == key) return 1;
+              return 0;
+            },
+            onSelect: (choice) async => _toggleOutfitPaletteColor(personIndex, choice),
           ),
           const SizedBox(height: 12),
           Wrap(
@@ -25078,24 +25108,38 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
   }
 
   List<TagItem> _objectColorChoices() {
-    final values = <List<String>>[
-      ..._clothingColors,
-      ..._clothingColorShades
-          .where((shade) => shade.length >= 3)
-          .map((shade) => <String>[shade[2], shade[1]]),
-    ];
-    return _sortPromptColorOptions(values)
+    return _allClothingColorOptions()
         .map(
           (value) => TagItem(
-            id: 'object_color_${value.first.replaceAll(' ', '_')}',
+            id: 'object_color_${value[0]}',
             group: _objectColorGroup,
             zh: '${value[1]}物件',
-            en: '${value.first} object',
+            en: '${value[2]} object',
             order: 4,
           ),
         )
         .toList();
   }
+
+  // Test the actual runtime catalog, including legacy and generated entries,
+  // rather than a separate copy of the colour lists.
+  @visibleForTesting
+  Set<String> debugPaletteKeysForGroup(String group) =>
+      (_tagsByGroup[group] ?? const <TagItem>[])
+          .where(_isColorPickerTag)
+          .map(_clothingColorChoiceKey)
+          .toSet();
+
+  @visibleForTesting
+  Set<String> debugObjectPaletteKeys() => _objectColorChoices()
+      .map(_clothingColorChoiceKey)
+      .toSet();
+
+  @visibleForTesting
+  Set<String> debugOutfitPaletteKeys(int personIndex) =>
+      _outfitPaletteColorChoices(personIndex)
+          .map(_clothingColorChoiceKey)
+          .toSet();
 
   Widget _objectColorControl(int personIndex) {
     if (personIndex < 0 || personIndex >= _personSlots.length) {
@@ -25159,21 +25203,15 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
             style: const TextStyle(fontSize: 12),
           ),
           const SizedBox(height: 8),
-          Wrap(
-            spacing: 7,
-            runSpacing: 7,
-            children: _objectColorChoices().map((choice) {
-              final key = _clothingColorWord(choice) ?? '';
-              return _colorTagChip(
-                choice,
-                personIndex: personIndex,
-                selected: key == selectedKey,
-                onTap: () => setState(() {
-                  slot.objectColorKey = key == selectedKey ? '' : key;
-                  _persist();
-                }),
-              );
-            }).toList(),
+          _sharedColorPaletteButton(
+            title: '物件顏色', choices: _objectColorChoices(),
+            selectedOrder: (choice) =>
+                _clothingColorChoiceKey(choice) == slot.objectColorKey ? 1 : 0,
+            onSelect: (choice) async => setState(() {
+              final key = _clothingColorChoiceKey(choice);
+              slot.objectColorKey = key == slot.objectColorKey ? '' : key;
+              _persist();
+            }),
           ),
         ],
       ),
@@ -26329,22 +26367,12 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
             ),
           ),
           const SizedBox(height: 8),
-          Wrap(
-            spacing: 7,
-            runSpacing: 7,
-            children: colors
-                .map((tag) => _colorTagChip(
-                      tag,
-                      personIndex: personIndex,
-                      selected: selectedIds.contains(tag.id),
-                      colorOrder: _physicalTraitGradientColorOrder(
-                        personIndex,
-                        colorGroup,
-                        tag.id,
-                      ),
-                      colorOrderLabel: '獸人特徵色',
-                    ))
-                .toList(),
+          _sharedColorPaletteButton(
+            title: title,
+            choices: colors,
+            selectedOrder: (tag) => _physicalTraitGradientColorOrder(
+                personIndex, colorGroup, tag.id),
+            onSelect: (tag) async => _toggle(tag, personIndex: personIndex),
           ),
         ],
       ),
@@ -30506,25 +30534,31 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
     VoidCallback? afterToggle,
   }) {
     if (tags.isEmpty) return const SizedBox.shrink();
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: Wrap(
-        spacing: 4,
-        runSpacing: 4,
-        children: tags
-            .map(
-              (tag) => SizedBox(
-                width: 58,
-                height: 48,
-                child: _tagChip(
-                  tag,
-                  personIndex: personIndex,
-                  afterToggle: afterToggle,
-                ),
-              ),
-            )
-            .toList(),
-      ),
+    final groups = tags.map((tag) => tag.group).toSet();
+    final choices = [
+      for (final group in groups)
+        ...(_tagsByGroup[group] ?? const <TagItem>[]).where(_isColorPickerTag),
+    ];
+    return _sharedColorPaletteButton(
+      title: groups.map(_wizardGroupLabel).join('／'),
+      choices: choices,
+      selectedOrder: (tag) {
+        final selected = personIndex == null
+            ? _selectedIds.contains(tag.id)
+            : _personTagIds(personIndex).contains(tag.id);
+        if (!selected) return 0;
+        if (personIndex != null && tag.group == '髮色') {
+          return _hairGradientColorOrder(personIndex, tag.id);
+        }
+        if (personIndex != null && _physicalTraitColorGroups.contains(tag.group)) {
+          return _physicalTraitGradientColorOrder(personIndex, tag.group, tag.id);
+        }
+        return 1;
+      },
+      onSelect: (tag) async {
+        await _toggle(tag, personIndex: personIndex);
+        afterToggle?.call();
+      },
     );
   }
 
@@ -32662,7 +32696,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
     final destination = hit.shared ? '共享互動' : '人物 ${personIndex + 1}';
     return _packageSearchTile(
       title: package.name,
-      description: '$destination · ${package.category}',
+      description: '$destination · ${package.category}\n${package.description}',
       icon: hit.shared ? Icons.people_alt_outlined : Icons.accessibility_new,
       selected: selected,
       onTap: () {
@@ -33871,12 +33905,18 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
         title: Row(
           children: [
             Icon(Icons.auto_awesome, size: 25),
-            SizedBox(width: 10),
-            Flexible(child: Text('Prompt Atelier')),
-            SizedBox(width: 10),
-            Text(
-              'v$appVersionLabel',
-              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+            SizedBox(width: 8),
+            Expanded(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Text('Prompt Atelier'),
+                  SizedBox(width: 8),
+                  Text('v$appVersionLabel',
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+                ]),
+              ),
             ),
           ],
         ),

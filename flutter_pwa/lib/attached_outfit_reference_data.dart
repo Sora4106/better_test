@@ -249,11 +249,12 @@ String _attachedOutfitPalette(String tags) {
 }
 
 String _attachedPoseName(_AttachedPoseSeed seed) {
+  final detail = summarizeAttachedPose(seed.prompt);
   return seed.number.toString().padLeft(3, '0') +
       '・' +
       _attachedPoseBaseZh(seed.prompt) +
       '・' +
-      _attachedPoseDetailZh(seed.prompt);
+      (detail.isEmpty ? _attachedPoseDetailZh(seed.prompt) : detail);
 }
 
 String _attachedPoseDescription(_AttachedPoseSeed seed) {
@@ -283,7 +284,7 @@ String _attachedPoseBaseZh(String prompt) {
   if (value.contains('book') ||
       value.contains('flower') ||
       value.contains('bouquet') ||
-      value.contains('bag') ||
+      RegExp(r'\b(?:bag|bags|handbag|backpack|tote)\b').hasMatch(value) ||
       value.contains('camera') ||
       value.contains('cup') ||
       value.contains('gift')) {
@@ -299,7 +300,8 @@ String _attachedPoseBaseZh(String prompt) {
   }
   if (value.contains('standing')) return '站姿';
   if (value.contains('kneeling')) return '跪姿';
-  if (value.contains('lying') ||
+  if (value.contains('crouch') || value.contains('squat')) return '蹲姿';
+  if (RegExp(r'\blying\b').hasMatch(value) ||
       value.contains('reclining') ||
       value.contains('half-lying')) {
     return '躺姿';

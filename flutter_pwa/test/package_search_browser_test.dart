@@ -12,6 +12,40 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets('mobile pose search shows Chinese details before applying',
+      (tester) async {
+    final oldHandler = FlutterError.onError;
+    FlutterError.onError = (details) {
+      if (details.exceptionAsString().startsWith(
+          'ListTile background color or ink splashes may be invisible.'))
+        return;
+      oldHandler?.call(details);
+    };
+    addTearDown(() => FlutterError.onError = oldHandler);
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    html.window.localStorage['betterwaifu_prompt_builder_state_v1'] =
+        jsonEncode({'stepLayoutVersion': 7});
+    app.main();
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    final search = find.byWidgetPredicate((widget) =>
+        widget is TextField &&
+        widget.decoration?.hintText == '搜尋中英文標籤、姿勢套件、服裝套裝…');
+    expect(search, findsOneWidget);
+    await tester.enterText(search, 'hands inside jacket pockets');
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+    final sample = attachedPosePackages[15];
+    final result = find.widgetWithText(ListTile, sample.name);
+    expect(result, findsOneWidget);
+    final tile = tester.widget<ListTile>(result);
+    expect(tile.selected, isFalse);
+    expect((tile.subtitle! as Text).data, contains('雙手插在外套口袋裡'));
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('manual weighted prompts keep decimal points in output',
       (tester) async {
     await tester.binding.setSurfaceSize(const Size(1440, 1050));
@@ -165,6 +199,9 @@ void main() {
     expect(tester.takeException(), isNull);
     final pose = find.widgetWithText(ListTile, sample.name);
     expect(pose, findsOneWidget);
+    final poseTile = tester.widget<ListTile>(pose);
+    expect(poseTile.selected, isFalse);
+    expect((poseTile.subtitle! as Text).data, contains(sample.description));
     await tester.ensureVisible(pose);
     await tester.pump();
     await tester.tap(pose);

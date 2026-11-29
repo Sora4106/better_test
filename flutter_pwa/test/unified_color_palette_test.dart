@@ -39,6 +39,35 @@ void main() {
         ['silver-white']);
   });
 
+  test('new outfit shades preserve old numbered keys and replace whole names',
+      () {
+    const source = 'sakura pink ribbon, champagne gold trim, '
+        'caramel brown socks, light lavender sleeves, vermilion red bow';
+    expect(outfitOriginalColors([source]),
+        ['pink', 'gold', 'brown', 'lavender', 'red']);
+    expect(
+      recolorOutfitPhrase(source, {
+        'pink': 'blue',
+        'gold': 'silver',
+        'brown': 'white',
+        'lavender': 'green',
+        'red': 'black',
+      }),
+      'blue ribbon, silver trim, white socks, green sleeves, black bow',
+    );
+    expect(
+        unifiedPromptColors.map((color) => color.en),
+        containsAll([
+          'sakura pink',
+          'champagne gold',
+          'caramel brown',
+          'vermilion red',
+          'light lavender',
+          'violet',
+          'dark violet',
+        ]));
+  });
+
   test('all supplied outfit data can be scanned without modifying the source',
       () {
     expect(outfitReferencePresets, isNotEmpty);

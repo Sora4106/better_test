@@ -1,3 +1,5 @@
+import 'pose_detail_translation.dart';
+
 /// Converts the supplied pose-kit clauses into readable descriptions. Clauses
 /// that are not covered stay in English instead of guessing a different pose.
 String describeAttachedPose(String prompt) {
@@ -6,7 +8,8 @@ String describeAttachedPose(String prompt) {
   for (final raw in prompt.split(',')) {
     final part = raw.trim();
     if (part.isEmpty) continue;
-    final zh = _translatePoseClause(part.toLowerCase());
+    final zh = _translatePoseClause(part.toLowerCase()) ??
+        translatePoseDetail(part.toLowerCase());
     if (zh == null) {
       untranslated.add(part);
     } else if (!translated.contains(zh)) {
@@ -19,6 +22,44 @@ String describeAttachedPose(String prompt) {
     result.write('其他細節（英文原文）：${untranslated.join('，')}。');
   }
   return result.toString();
+}
+
+/// Prefer concrete hand, body, leg and object details over camera direction
+/// when constructing a compact title. The full description remains visible.
+String summarizeAttachedPose(String prompt) {
+  final parts = prompt.split(',').map((part) => part.trim()).toList();
+  final choices = <({int index, int priority, String text})>[];
+  for (var i = 0; i < parts.length; i++) {
+    final part = parts[i].toLowerCase();
+    final text = _translatePoseClause(part) ?? translatePoseDetail(part);
+    if (text == null || text.isEmpty || text.length > 38) continue;
+    if (const {
+      'standing',
+      'standing pose',
+      'sitting',
+      'seated',
+      'kneeling',
+      'lying',
+      'standing confidently'
+    }.contains(part)) continue;
+    final priority = RegExp(
+                r'\b(?:holding|hugging|clutching|hand|hands|palm|palms|finger|fingers|arm|arms|elbow|elbows|forearm|forearms|bird|cat|kitten|dog|puppy|pillow|cushion|plush)\b')
+            .hasMatch(part)
+        ? 0
+        : RegExp(r'\b(?:sitting|kneeling|lying|standing|seated|cross-legged|reclining|walking|crouched|squatting|leaning|perching)\b')
+                .hasMatch(part)
+            ? 1
+            : RegExp(r'\b(?:knee|knees|leg|legs|foot|feet|head|torso|gazing|looking)\b')
+                    .hasMatch(part)
+                ? 2
+                : 3;
+    choices.add((index: i, priority: priority, text: text));
+  }
+  choices.sort((a, b) {
+    final byPriority = a.priority.compareTo(b.priority);
+    return byPriority != 0 ? byPriority : a.index.compareTo(b.index);
+  });
+  return choices.map((choice) => choice.text).toSet().take(3).join('／');
 }
 
 String? _translatePoseClause(String value) {

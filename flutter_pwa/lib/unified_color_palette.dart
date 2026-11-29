@@ -1,12 +1,16 @@
 /// The shared palette used by clothing, hair, eyes, objects and outfit recolouring.
 /// Stable IDs keep previously saved colour selections compatible.
 class PromptColor {
-  const PromptColor(this.id, this.zh, this.en, this.argb, {this.basic = false});
+  const PromptColor(this.id, this.zh, this.en, this.argb,
+      {this.basic = false, this.recognizeInOutfits = true});
   final String id;
   final String zh;
   final String en;
   final int argb;
   final bool basic;
+  // New shades can be selected everywhere without silently changing the
+  // original colour keys of outfits saved before the shade was introduced.
+  final bool recognizeInOutfits;
 }
 
 const unifiedPromptColors = <PromptColor>[
@@ -117,6 +121,22 @@ const unifiedPromptColors = <PromptColor>[
   PromptColor('gray_blue', '灰藍色', 'gray-blue', 0xff879cae),
   PromptColor('pink_purple', '粉紫色', 'pink-purple', 0xffd095d9),
   PromptColor('blood_red', '血紅色', 'blood-red', 0xff8a0303),
+  // Shades found in the supplied outfit descriptions. They remain selectable
+  // as replacement colours without changing existing numbered outfit slots.
+  PromptColor('vermilion_red', '朱紅色', 'vermilion red', 0xffe34234,
+      recognizeInOutfits: false),
+  PromptColor('sakura_pink', '櫻花粉', 'sakura pink', 0xffffb7c5,
+      recognizeInOutfits: false),
+  PromptColor('champagne_gold', '香檳金', 'champagne gold', 0xffd9c08c,
+      recognizeInOutfits: false),
+  PromptColor('caramel_brown', '焦糖棕', 'caramel brown', 0xffaf6f38,
+      recognizeInOutfits: false),
+  PromptColor('light_lavender', '淺薰衣草紫', 'light lavender', 0xffded0f3,
+      recognizeInOutfits: false),
+  PromptColor('violet', '紫羅蘭色', 'violet', 0xff8f4cc9,
+      recognizeInOutfits: false),
+  PromptColor('dark_violet', '深紫羅蘭色', 'dark violet', 0xff52316e,
+      recognizeInOutfits: false),
 ];
 
 /// A match refers to the original source, so swapping two colours never
@@ -143,11 +163,20 @@ const _outfitColorAliases = <String, String>{
   'pure white': 'white',
   'snow white': 'white',
   'sage-green': 'sage green',
+  // Match whole new shade names, but retain the pre-existing numbered key so
+  // previously saved replacements continue to apply to the same garment.
+  'vermilion red': 'red',
+  'sakura pink': 'pink',
+  'champagne gold': 'gold',
+  'caramel brown': 'brown',
+  'light lavender': 'lavender',
 };
 
 final _outfitColorPattern = () {
   final words = <String>{
-    ...unifiedPromptColors.map((color) => color.en),
+    ...unifiedPromptColors
+        .where((color) => color.recognizeInOutfits)
+        .map((color) => color.en),
     ..._outfitColorAliases.keys,
   }.toList()
     ..sort((a, b) => b.length.compareTo(a.length));
