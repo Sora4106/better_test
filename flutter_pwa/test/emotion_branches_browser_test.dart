@@ -8,6 +8,7 @@ import 'dart:convert';
 import 'package:betterwaifu_prompt_builder/main.dart' as app;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'support/english_preview.dart';
 
 void main() {
   testWidgets('emotion branches remain independent and refinements persist',
@@ -38,7 +39,7 @@ void main() {
     });
     app.main();
     await tester.pumpAndSettle();
-    await tester.tap(find.text('5 姿勢與互動'));
+    await tester.tap(find.byKey(const ValueKey('home-navigation-step-4')));
     await tester.pumpAndSettle();
 
     for (final branch in ['gentle', 'shy', 'playful', 'dreamy']) {
@@ -107,6 +108,7 @@ void main() {
 
     await tester.tap(find.byIcon(Icons.vertical_align_bottom).last);
     await tester.pumpAndSettle();
+    await openEnglishPreview(tester);
     String output() => tester
         .widget<TextField>(find.byWidgetPredicate((widget) =>
             widget is TextField && widget.readOnly && widget.maxLines == 14))
@@ -121,6 +123,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.vertical_align_bottom).last);
     await tester.pumpAndSettle();
+    await openEnglishPreview(tester);
     expect(output(), contains('relieved expression, looking down, soft smile'));
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());

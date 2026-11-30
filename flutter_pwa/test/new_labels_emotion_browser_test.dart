@@ -8,6 +8,7 @@ import 'dart:convert';
 import 'package:betterwaifu_prompt_builder/main.dart' as app;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'support/english_preview.dart';
 
 void main() {
   testWidgets('new labels and per-person stage refinements survive together',
@@ -58,7 +59,7 @@ void main() {
     expect(find.textContaining('反射光  ·  reflected light'), findsOneWidget);
     await tester.enterText(search, '');
     await tester.pumpAndSettle();
-    final poseStep = find.text('5 姿勢與互動');
+    final poseStep = find.byKey(const ValueKey('home-navigation-step-4'));
     await tester.ensureVisible(poseStep);
     await tester.tap(poseStep);
     await tester.pumpAndSettle();
@@ -85,6 +86,7 @@ void main() {
     expect(people[1]['emotionStageOverrides'], isEmpty);
     await tester.tap(find.byIcon(Icons.vertical_align_bottom).last);
     await tester.pumpAndSettle();
+    await openEnglishPreview(tester);
     final output = tester
         .widget<TextField>(find.byWidgetPredicate((widget) =>
             widget is TextField && widget.readOnly && widget.maxLines == 14))
@@ -106,6 +108,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.vertical_align_bottom).last);
     await tester.pumpAndSettle();
+    await openEnglishPreview(tester);
     final reloaded = tester
         .widget<TextField>(find.byWidgetPredicate((widget) =>
             widget is TextField && widget.readOnly && widget.maxLines == 14))

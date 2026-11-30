@@ -8,6 +8,7 @@ import 'dart:convert';
 import 'package:betterwaifu_prompt_builder/main.dart' as app;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'support/english_preview.dart';
 
 void main() {
   testWidgets('emotion stages stay per person and preserve other selections',
@@ -39,7 +40,7 @@ void main() {
     });
     app.main();
     await tester.pumpAndSettle();
-    final poseStep = find.text('5 姿勢與互動');
+    final poseStep = find.byKey(const ValueKey('home-navigation-step-4'));
     await tester.ensureVisible(poseStep);
     await tester.tap(poseStep);
     await tester.pumpAndSettle();
@@ -64,6 +65,7 @@ void main() {
     expect(people['1'], contains('adult_emotion_stage_afterglow'));
     await tester.tap(find.byIcon(Icons.vertical_align_bottom).last);
     await tester.pumpAndSettle();
+    await openEnglishPreview(tester);
     final output = tester
         .widget<TextField>(find.byWidgetPredicate((widget) =>
             widget is TextField && widget.readOnly && widget.maxLines == 14))

@@ -10,6 +10,7 @@ import 'package:betterwaifu_prompt_builder/clothing_part_glyph.dart';
 import 'package:betterwaifu_prompt_builder/main.dart' as app;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'support/english_preview.dart';
 
 void main() {
   testWidgets('mobile pose search shows Chinese details before applying',
@@ -70,6 +71,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.vertical_align_bottom).last);
     await tester.pumpAndSettle();
+    await openEnglishPreview(tester);
     final output = tester
         .widget<TextField>(find.byWidgetPredicate((widget) =>
             widget is TextField && widget.readOnly && widget.maxLines == 14))
@@ -142,6 +144,7 @@ void main() {
       ]),
     );
 
+    await openEnglishPreview(tester);
     String englishOutput() => tester
         .widget<TextField>(find.byWidgetPredicate((widget) =>
             widget is TextField && widget.readOnly && widget.maxLines == 14))
@@ -159,6 +162,7 @@ void main() {
     expect(outputButton, findsWidgets);
     await tester.tap(outputButton.last);
     await tester.pumpAndSettle();
+    await openEnglishPreview(tester);
     for (final phrase in ['bedroom', 'forest clearing', 'bathroom', 'beach']) {
       expect(englishOutput(), contains(phrase));
     }
@@ -171,7 +175,7 @@ void main() {
     app.main();
     await tester.pumpAndSettle();
 
-    final poseStep = find.text('5 姿勢與互動');
+    final poseStep = find.byKey(const ValueKey('home-navigation-step-4'));
     await tester.ensureVisible(poseStep);
     await tester.pump();
     await tester.tap(poseStep);
@@ -249,6 +253,7 @@ void main() {
     await tapVisible(outfit);
     expect(tester.widget<ListTile>(outfit).selected, isTrue);
 
+    await openEnglishPreview(tester);
     String englishOutput() => tester
         .widget<TextField>(find.byWidgetPredicate((widget) =>
             widget is TextField && widget.readOnly && widget.maxLines == 14))

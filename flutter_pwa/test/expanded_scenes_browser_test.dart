@@ -9,6 +9,7 @@ import 'package:betterwaifu_prompt_builder/expanded_scene_data.dart';
 import 'package:betterwaifu_prompt_builder/main.dart' as app;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'support/english_preview.dart';
 
 void main() {
   testWidgets(
@@ -30,6 +31,8 @@ void main() {
       'stepLayoutVersion': 7,
     });
     app.main();
+    await tester.pumpAndSettle();
+    tester.widget<FilledButton>(find.byKey(const ValueKey('home-navigation-step-0'))).onPressed!();
     await tester.pumpAndSettle();
     final dynamic state = tester.state(find.byType(app.PromptBuilderApp));
     for (final scene in expandedScenes) {
@@ -93,6 +96,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.vertical_align_bottom).last);
     await tester.pumpAndSettle();
+    await openEnglishPreview(tester);
     final output = tester
         .widget<TextField>(find.byWidgetPredicate((widget) =>
             widget is TextField && widget.readOnly && widget.maxLines == 14))

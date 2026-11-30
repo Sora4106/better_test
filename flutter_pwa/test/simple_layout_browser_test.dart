@@ -37,6 +37,8 @@ void main() {
     });
     app.main();
     await tester.pumpAndSettle();
+    tester.widget<FilledButton>(find.byKey(const ValueKey('home-navigation-step-0'))).onPressed!();
+    await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('layout-simple')), findsNothing);
     expect(find.byKey(const ValueKey('layout-full')), findsNothing);
     final advanced = sceneCategoryNames['fantasy_outside']!;
@@ -68,9 +70,11 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     app.main();
     await tester.pumpAndSettle();
+    tester.widget<FilledButton>(find.byKey(const ValueKey('home-navigation-step-0'))).onPressed!();
+    await tester.pumpAndSettle();
     expect(find.widgetWithText(ChoiceChip, advanced), findsOneWidget);
     tester
-        .widget<FilledButton>(find.widgetWithText(FilledButton, '5 姿勢與互動'))
+        .widget<FilledButton>(find.byKey(const ValueKey('top-navigation-step-4')))
         .onPressed!();
     await tester.pumpAndSettle();
     expect(find.widgetWithText(ChoiceChip, '⑥ 動態／獸人姿勢'), findsOneWidget);

@@ -10363,7 +10363,9 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
   int _peopleCount = 1;
   int _stepIndex = 0;
   String _workspaceMode = 'image';
-  bool _sideNavigationOnRight = false;
+  bool _imageNavigationOpen = false;
+  bool _imageOutputOpen = false;
+  bool _englishPromptPreviewOpen = false;
   int _globalSearchPersonIndex = 0;
   int _stepScrollTicket = 0;
   static const double _basePageBottomPadding = 24;
@@ -16029,7 +16031,6 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
       }
       _stepIndex = savedStep.clamp(0, _imageStepTitles.length - 1).toInt();
       _workspaceMode = data['workspaceMode'] == 'video' ? 'video' : 'image';
-      _sideNavigationOnRight = data['sideNavigationOnRight'] == true;
       _gender = '${data['gender'] ?? '女性'}';
       _model = '${data['model'] ?? 'Amanatsu 1.1'}';
       _sampler = '${data['sampler'] ?? 'Euler a'}';
@@ -16137,7 +16138,6 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
         'stepIndex': _stepIndex,
         'stepLayoutVersion': _stepLayoutVersion,
         'workspaceMode': _workspaceMode,
-        'sideNavigationOnRight': _sideNavigationOnRight,
         'gender': _gender,
         'model': _model,
         'sampler': _sampler,
@@ -19306,7 +19306,9 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
   Future<void> _copy(String value, String label,
       {bool showFeedback = false}) async {
     try {
-      await html.window.navigator.clipboard?.writeText(value);
+      final clipboard = html.window.navigator.clipboard;
+      if (clipboard == null) throw StateError('Clipboard API unavailable');
+      await clipboard.writeText(value);
     } catch (_) {
       final area = html.TextAreaElement()
         ..value = value
@@ -26167,8 +26169,15 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
                 child: Text('雙色漸層髮',
                     style: TextStyle(fontWeight: FontWeight.w800)),
               ),
-              Text('色 1：${primary.zh}  →  色 2：${secondary.zh}',
-                  style: const TextStyle(fontSize: 12)),
+              Flexible(
+                child: Text(
+                  '色 1：${primary.zh}  →  色 2：${secondary.zh}',
+                  textAlign: TextAlign.end,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 12),
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 6),
@@ -27082,6 +27091,17 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
     final maxOptionsHeight =
         MediaQuery.sizeOf(context).height < 720 ? 360.0 : 520.0;
     final hasSceneCategories = groups.any(sceneCategoryNames.containsValue);
+    final moveHairPalette = currentGroup == '髮型' && personIndex != null;
+    final hairColorTags = moveHairPalette
+        ? allInCurrentGroup
+            .where((tag) => tag.group == '髮色' && _isColorPickerTag(tag))
+            .toList()
+        : <TagItem>[];
+    final visibleOptions = moveHairPalette
+        ? visible
+            .where((tag) => tag.group != '髮色' || !_isColorPickerTag(tag))
+            .toList()
+        : visible;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -27245,6 +27265,10 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
                         .toList(),
                   ),
                 ],
+                if (hairColorTags.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  _denseColorTagGrid(hairColorTags, personIndex: personIndex),
+                ],
               ],
             ),
           ),
@@ -27316,10 +27340,12 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
             ],
           ),
           const SizedBox(height: 8),
-          if (visible.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 12),
-              child: Text('此分類沒有符合的標籤，可以切換細分類、清除搜尋或新增自訂標籤。'),
+          if (visibleOptions.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Text(moveHairPalette && visible.isNotEmpty
+                  ? '髮色請使用上方共用色表搜尋。'
+                  : '此分類沒有符合的標籤，可以切換細分類、清除搜尋或新增自訂標籤。'),
             )
           else
             ConstrainedBox(
@@ -27328,11 +27354,11 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
                 primary: false,
                 child: currentGroup == _animalTraitGroup
                     ? _animalTraitPickerOptionLayout(
-                        visible,
+                        visibleOptions,
                         personIndex: personIndex,
                       )
                     : _tagPickerOptionLayout(
-                        visible,
+                        visibleOptions,
                         personIndex: personIndex,
                         afterToggle: (autoCollapseOnSelect ||
                                 (autoCollapseGroups?.contains(currentGroup) ??
@@ -30445,13 +30471,6 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
     });
   }
 
-  void _toggleSideNavigationSide() {
-    setState(() {
-      _sideNavigationOnRight = !_sideNavigationOnRight;
-      _persist();
-    });
-  }
-
   Widget _backToTopButton() {
     return Align(
       alignment: Alignment.centerRight,
@@ -30468,7 +30487,11 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
 
   void _scrollToOutput() {
     final ticket = ++_stepScrollTicket;
-    setState(() => _pageBottomPadding = _basePageBottomPadding);
+    setState(() {
+      _imageNavigationOpen = true;
+      _imageOutputOpen = true;
+      _pageBottomPadding = _basePageBottomPadding;
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       unawaited(_scrollToOutputAfterLayout(ticket));
     });
@@ -30602,6 +30625,8 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
     // card. This makes left-side navigation deterministic even at page bottom.
     final ticket = ++_stepScrollTicket;
     setState(() {
+      _imageNavigationOpen = true;
+      _imageOutputOpen = false;
       _stepIndex = index;
       _pageBottomPadding = _basePageBottomPadding;
       _persist();
@@ -30687,166 +30712,6 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
     return keys.contains(_englishTagKey(output.en));
   }
 
-  List<_GeneratedOutputTag> _stepOutputTags(int stepIndex) {
-    final result = <_GeneratedOutputTag>[];
-
-    if (stepIndex == 0) {
-      result.addAll(_selectedTags
-          .where((tag) => _isSceneVisualPromptGroup(tag.group))
-          .map((tag) => _GeneratedOutputTag(
-                zh: tag.zh,
-                en: tag.en,
-                tagId: tag.id,
-              )));
-    }
-
-    for (var personIndex = 0;
-        personIndex < _personSlots.length;
-        personIndex++) {
-      final identity =
-          _characterOutputTagsForSlot(_personSlots[personIndex], personIndex);
-      final personal = _personPromptTags(personIndex);
-      switch (stepIndex) {
-        case 1:
-          result.addAll(identity.where(_isMandatoryCharacterIdentityOutput));
-          break;
-        case 2:
-          result.addAll(identity
-              .where((tag) => !_isMandatoryCharacterIdentityOutput(tag)));
-          result.addAll(personal.where(_isCharacterWeightOutputTag));
-          break;
-        case 3:
-          result.addAll(personal.where(_isClothingWeightOutputTag));
-          break;
-        case 4:
-          result.addAll(personal.where((tag) =>
-              !_isCharacterWeightOutputTag(tag) &&
-              !_isClothingWeightOutputTag(tag)));
-          break;
-      }
-    }
-
-    if (stepIndex == 4) {
-      result.addAll(_selectedTags
-          .where((tag) =>
-              _isSharedActionGroup(tag.group) ||
-              _activeAdultPosePackageTagIds.contains(tag.id))
-          .map((tag) => _GeneratedOutputTag(
-                zh: tag.zh,
-                en: tag.en,
-                tagId: tag.id,
-              )));
-      result.addAll(_sharedPoseExtraOutputTags());
-    }
-
-    if (stepIndex == 5) {
-      result.addAll(_selectedTags
-          .where((tag) =>
-              !_isSceneVisualPromptGroup(tag.group) &&
-              !_isSharedActionGroup(tag.group) &&
-              !_activeAdultPosePackageTagIds.contains(tag.id))
-          .map((tag) => _GeneratedOutputTag(
-                zh: tag.zh,
-                en: tag.en,
-                tagId: tag.id,
-              )));
-      result.addAll(_extraTags(_extraPositive.text).map(
-        (value) => _GeneratedOutputTag(
-          zh: _positiveChineseTag(value),
-          en: _positiveEnglishTag(value),
-          extraPositiveValue: value,
-        ),
-      ));
-      result.addAll(_extraTags(_preprompt.text).map(
-        (value) => _GeneratedOutputTag(
-          zh: _positiveChineseTag(value),
-          en: value,
-          prepromptValue: value,
-        ),
-      ));
-    }
-
-    return _deduplicateGeneratedOutputTags(result);
-  }
-
-  String _stepPersonOuterBlock(int personIndex, List<String> segments) {
-    final visibleSegments =
-        segments.where((segment) => segment.trim().isNotEmpty).toList();
-    if (visibleSegments.isEmpty) return '';
-    final slot = _personSlots[personIndex];
-    final suffix = slot.promptWeightEnabled
-        ? ':${_boundedPromptWeight(slot.personPromptWeight).toStringAsFixed(2)}'
-        : '';
-    return '(${visibleSegments.join(', ')}$suffix)';
-  }
-
-  String _stepEnglishOutput(int stepIndex, List<_GeneratedOutputTag> tags) {
-    final output = <String>[];
-    final trailingPersonTags = <_GeneratedOutputTag>[];
-    for (var personIndex = 0;
-        personIndex < _personSlots.length;
-        personIndex++) {
-      final personal =
-          tags.where((tag) => tag.personIndex == personIndex).toList();
-      if (personal.isEmpty) continue;
-      final blockTags = stepIndex == 4
-          ? personal
-              .where((tag) => !_isFinalPersonOutputTag(personIndex, tag))
-              .toList()
-          : personal;
-      if (stepIndex == 4) {
-        trailingPersonTags.addAll(
-          personal.where((tag) => _isFinalPersonOutputTag(personIndex, tag)),
-        );
-      }
-      if (blockTags.isEmpty) continue;
-      final segments = <String>[];
-      if (stepIndex == 2) {
-        final hair = blockTags
-            .where((tag) => _isHairPromptOutputTag(personIndex, tag))
-            .toList();
-        final features = blockTags
-            .where((tag) => !_isHairPromptOutputTag(personIndex, tag))
-            .toList();
-        segments.add(_promptTagBlock(features));
-        if (hair.isNotEmpty) {
-          final slot = _personSlots[personIndex];
-          segments.add(_promptTagBlock(
-            hair,
-            weight: slot.hairPromptWeightEnabled ? slot.hairPromptWeight : null,
-          ));
-        }
-      } else if (stepIndex == 3) {
-        segments.add(_groupedClothingPromptBlock(
-          blockTags,
-          weightSlot: _personSlots[personIndex],
-        ));
-      } else {
-        segments.add(_promptTagBlock(blockTags));
-      }
-      final block = _stepPersonOuterBlock(
-        personIndex,
-        stepIndex == 1
-            ? [_singlePersonToken(_personSlots[personIndex]), ...segments]
-            : segments,
-      );
-      if (block.isNotEmpty) output.add(block);
-    }
-
-    final shared = <_GeneratedOutputTag>[
-      ...trailingPersonTags,
-      ...tags.where((tag) => tag.personIndex == null),
-    ];
-    final seenShared = <String>{};
-    for (final tag in shared) {
-      final value = _outputTagEnglish(tag);
-      if (value.isNotEmpty && seenShared.add(value.toLowerCase())) {
-        output.add(value);
-      }
-    }
-    return output.join(', ');
-  }
-
   Widget _hiddenClothingPromptSummaryChip(
     _HiddenClothingPromptSummary summary, {
     Color? tone,
@@ -30872,136 +30737,6 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
     );
   }
 
-  Widget _stepSelectionOutput(int stepIndex) {
-    final tags = _stepOutputTags(stepIndex);
-    final hiddenClothing = stepIndex == 3
-        ? _hiddenClothingPromptSummaries()
-        : const <_HiddenClothingPromptSummary>[];
-    final english = _stepEnglishOutput(stepIndex, tags);
-    final tone = _pickerLayerTone(
-      switch (stepIndex) {
-        0 => _indoorSceneGroup,
-        1 => '角色標籤',
-        2 => '身體特徵',
-        3 => '上衣',
-        4 => '動作',
-        _ => '品質',
-      },
-    );
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: tone.withValues(alpha: .08),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: tone.withValues(alpha: .55)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Row(
-            children: [
-              Icon(Icons.fact_check_outlined, size: 18),
-              SizedBox(width: 7),
-              Text('本大項已選中文標籤', style: TextStyle(fontWeight: FontWeight.w800)),
-            ],
-          ),
-          const SizedBox(height: 8),
-          if (stepIndex == 1)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 7),
-              child: Text(
-                '人物數量：${_peopleZhNew()}',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ),
-          if (tags.isEmpty && hiddenClothing.isEmpty)
-            Text(
-              '本大項目前沒有已選標籤。',
-              style: TextStyle(
-                fontSize: 12,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            )
-          else
-            Wrap(
-              spacing: 6,
-              runSpacing: 5,
-              children: [
-                ...tags.map((tag) {
-                  final locked = stepIndex == 1 &&
-                      _isMandatoryCharacterIdentityOutput(tag);
-                  final personPrefix = tag.personIndex == null
-                      ? ''
-                      : '人物 ${tag.personIndex! + 1} · ';
-                  return Tooltip(
-                    message: locked
-                        ? '${_moderationSafePromptTag(tag.en)}（角色名稱必定保留）'
-                        : _moderationSafePromptTag(tag.en),
-                    child: InputChip(
-                      avatar: locked
-                          ? const Icon(Icons.lock_outline, size: 15)
-                          : null,
-                      label: Text('$personPrefix${tag.zh}'),
-                      deleteIcon: const Icon(Icons.close, size: 16),
-                      onDeleted:
-                          locked ? null : () => _removeGeneratedOutputTag(tag),
-                      visualDensity: VisualDensity.compact,
-                      backgroundColor:
-                          _pickerLayerSurface(tone, selected: false),
-                      side: BorderSide(color: tone.withValues(alpha: .75)),
-                    ),
-                  );
-                }),
-                ...hiddenClothing.map(
-                  (summary) => _hiddenClothingPromptSummaryChip(
-                    summary,
-                    tone: tone,
-                  ),
-                ),
-              ],
-            ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              const Expanded(
-                child: Text('本大項英文輸出（保留括號位置）',
-                    style: TextStyle(fontWeight: FontWeight.w800)),
-              ),
-              IconButton(
-                tooltip: '複製本大項英文',
-                visualDensity: VisualDensity.compact,
-                onPressed: english.isEmpty
-                    ? null
-                    : () => _copy(english, '本大項英文標籤', showFeedback: true),
-                icon: const Icon(Icons.copy_all_outlined, size: 19),
-              ),
-            ],
-          ),
-          Container(
-            width: double.infinity,
-            constraints: const BoxConstraints(minHeight: 54),
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.surface,
-              borderRadius: BorderRadius.circular(9),
-              border: Border.all(
-                color: Theme.of(context).colorScheme.outlineVariant,
-              ),
-            ),
-            child: SelectableText(
-              english.ifEmpty('本大項目前沒有英文輸出。'),
-              style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _stepCard(
       int index, String title, String summary, IconData icon, Widget child,
       {VoidCallback? onClear}) {
@@ -31019,10 +30754,6 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 child,
-                const SizedBox(height: 16),
-                const Divider(),
-                const SizedBox(height: 10),
-                _stepSelectionOutput(index),
               ],
             ),
           ),
@@ -31944,6 +31675,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
       _workspaceMode = mode == 'video' ? 'video' : 'image';
+      _imageNavigationOpen = false;
       _pageBottomPadding = _basePageBottomPadding;
       _persist();
     });
@@ -32003,100 +31735,88 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
     );
   }
 
-  Widget _imageStepNavigation() {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final compact = constraints.maxWidth < 680;
-        final scheme = Theme.of(context).colorScheme;
-        return Card(
-          margin: EdgeInsets.zero,
-          child: Padding(
-            padding: const EdgeInsets.all(8),
-            child: GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: _imageStepTitles.length,
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 4,
-                mainAxisExtent: compact ? 58 : 50,
-                crossAxisSpacing: 6,
-                mainAxisSpacing: 6,
+  Widget _imageNavigation({required bool pinned}) {
+    return LayoutBuilder(builder: (context, constraints) {
+      final compact = constraints.maxWidth < 600;
+      final scheme = Theme.of(context).colorScheme;
+      Widget stepButton(int index) {
+        final selected = pinned && !_imageOutputOpen && _stepIndex == index;
+        return Expanded(child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 3),
+          child: Tooltip(
+            message: '${index + 1} ${_imageStepTitles[index]}',
+            child: FilledButton(
+              key: ValueKey('${pinned ? 'top' : 'home'}-navigation-step-$index'),
+              style: FilledButton.styleFrom(
+                minimumSize: Size(0, pinned ? 42 : 55),
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                backgroundColor: selected ? scheme.primaryContainer : scheme.surfaceContainerHighest,
+                foregroundColor: selected ? scheme.onPrimaryContainer : scheme.onSurfaceVariant,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
               ),
-              itemBuilder: (context, index) {
-                final selected = _stepIndex == index;
-                return FilledButton(
-                  style: FilledButton.styleFrom(
-                    elevation: 0,
-                    padding: EdgeInsets.symmetric(
-                      horizontal: compact ? 4 : 9,
-                      vertical: 4,
-                    ),
-                    backgroundColor: selected
-                        ? scheme.primaryContainer
-                        : scheme.surfaceContainerHighest,
-                    foregroundColor: selected
-                        ? scheme.onPrimaryContainer
-                        : scheme.onSurfaceVariant,
-                    side: BorderSide(
-                      color: selected ? scheme.primary : scheme.outlineVariant,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(9),
-                    ),
-                  ),
-                  onPressed: () => _openStep(index),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      if (!compact) ...[
-                        Icon(_imageStepIcons[index], size: 16),
-                        const SizedBox(width: 6),
-                      ],
-                      Flexible(
-                        child: Text(
-                          compact
-                              ? _imageStepTitles[index]
-                              : '${index + 1} ${_imageStepTitles[index]}',
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: compact ? 10 : 11.5,
-                            height: 1.08,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              },
+              onPressed: () => _openStep(index),
+              child: FittedBox(fit: BoxFit.scaleDown, child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Text('${index + 1}', style: const TextStyle(fontWeight: FontWeight.w900)),
+                const SizedBox(width: 5),
+                Icon(_imageStepIcons[index], size: 20),
+                if (!compact) ...[
+                  const SizedBox(width: 5),
+                  Text(_imageStepShortTitles[index], style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+                ],
+              ])),
             ),
           ),
-        );
-      },
-    );
+        ));
+      }
+      Widget promptButton() => Expanded(child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 3),
+        child: Tooltip(message: '前往中英文提示詞輸出', child: FilledButton.tonal(
+          key: ValueKey('${pinned ? 'top' : 'home'}-navigation-output'),
+          style: FilledButton.styleFrom(minimumSize: Size(0, pinned ? 42 : 55), padding: EdgeInsets.zero,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
+          onPressed: _scrollToOutput,
+          child: const Icon(Icons.vertical_align_bottom, size: 21),
+        )),
+      ));
+      Widget copyButton(bool positive) => Expanded(child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 3),
+        child: FilledButton.tonalIcon(
+          key: ValueKey('${pinned ? 'top' : 'home'}-navigation-copy-${positive ? 'positive' : 'negative'}'),
+          style: FilledButton.styleFrom(minimumSize: Size(0, pinned ? 38 : 48),
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
+          onPressed: () => positive ? _copy(_positiveText, '正向英文標籤', showFeedback: true)
+              : _copy(_negativeText, '負面英文標籤', showFeedback: true),
+          icon: const Icon(Icons.copy_outlined, size: 17),
+          label: Text(positive ? '正' : '負', style: const TextStyle(fontWeight: FontWeight.w800)),
+        ),
+      ));
+      return Column(mainAxisSize: MainAxisSize.min, children: [
+        Row(children: [for (var i = 0; i < 4; i++) stepButton(i)]),
+        const SizedBox(height: 5),
+        Row(children: [for (var i = 4; i < 7; i++) stepButton(i), promptButton()]),
+        const SizedBox(height: 5),
+        Row(children: [copyButton(true), copyButton(false)]),
+      ]);
+    });
   }
 
   Widget _imageAdultVisibilityControl() {
-    return Card(
-      margin: EdgeInsets.zero,
-      child: SwitchListTile.adaptive(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-        secondary: const Icon(Icons.no_adult_content_outlined),
-        value: _showAdult,
-        title: const Text(
-          '顯示圖片 18+ 標籤',
-          style: TextStyle(fontWeight: FontWeight.w800),
+    return Align(alignment: Alignment.centerLeft, child: Semantics(
+      label: '18+ 標籤',
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        const Text('+18', style: TextStyle(color: Color(0xffef4444), fontWeight: FontWeight.w900)),
+        Switch(
+          key: const ValueKey('image-adult-switch'),
+          value: _showAdult,
+          activeThumbColor: const Color(0xffef4444),
+          activeTrackColor: const Color(0xff7f1d1d),
+          onChanged: (value) => setState(() { _showAdult = value; _persist(); }),
         ),
-        subtitle: const Text('成人姿勢、裸露、情趣服飾與成人道具預設隱藏；只使用成年角色。'),
-        onChanged: (value) => setState(() {
-          _showAdult = value;
-          _persist();
-        }),
-      ),
-    );
+      ]),
+    ));
   }
+
 
   Widget _videoWorkspacePanel() {
     return Card(
@@ -33075,7 +32795,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
           child: const Row(children: [
             Icon(Icons.visibility_off_outlined, size: 18),
             SizedBox(width: 8),
-            Expanded(child: Text('負面提示內容已隱藏；仍可在下方調整，並使用左側「負」按鈕複製英文內容。')),
+            Expanded(child: Text('負面提示內容已隱藏；仍可在下方調整，並使用上方「負」按鈕複製英文內容。')),
           ])),
       const SizedBox(height: 12),
       _negativeTagPicker(),
@@ -33881,21 +33601,11 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
               ),
             ),
             const SizedBox(height: 6),
-            SwitchListTile.adaptive(
-              contentPadding: EdgeInsets.zero,
-              value: _showAdult,
-              title: const Text('顯示 18+ 標籤分類'),
-              subtitle: const Text('包含胸部、裸露、性行為與性姿勢；只建立成年角色內容。'),
-              onChanged: (value) => setState(() {
-                _showAdult = value;
-                _persist();
-              }),
-            ),
             const SizedBox(height: 12),
             const Row(children: [
               Icon(Icons.visibility_off_outlined, size: 18),
               SizedBox(width: 8),
-              Expanded(child: Text('負面提示內容已隱藏；仍可選擇標籤並使用左側「負」按鈕複製。')),
+              Expanded(child: Text('負面提示內容已隱藏；仍可選擇標籤並使用上方「負」按鈕複製。')),
             ]),
             const SizedBox(height: 10),
             _negativeTagPicker(),
@@ -34295,11 +34005,23 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
             const SizedBox(height: 12),
             _chineseOutputField(),
             const SizedBox(height: 12),
-            _outputField(
-              'English prompt · 可直接貼上',
-              _positiveText,
-              onCopy: () => _copy(_positiveText, '英文正向標籤', showFeedback: true),
-              maxLines: 14,
+            ExpansionTile(
+              key: const ValueKey('english-prompt-preview'),
+              initiallyExpanded: _englishPromptPreviewOpen,
+              maintainState: false,
+              title: const Text('英文提示詞總覽 · English prompt'),
+              onExpansionChanged: (open) =>
+                  setState(() => _englishPromptPreviewOpen = open),
+              children: [
+                if (_englishPromptPreviewOpen)
+                  _outputField(
+                    'English prompt · 可直接貼上',
+                    _positiveText,
+                    onCopy: () =>
+                        _copy(_positiveText, '英文正向標籤', showFeedback: true),
+                    maxLines: 14,
+                  ),
+              ],
             ),
             const SizedBox(height: 12),
             Wrap(
@@ -34506,359 +34228,98 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
       );
     }
     final isImageWorkspace = _workspaceMode == 'image';
-    final showSideStepNames =
-        isImageWorkspace && MediaQuery.sizeOf(context).width >= 900;
-    final sideStepRailWidth =
-        isImageWorkspace ? (showSideStepNames ? 158.0 : 50.0) : 0.0;
-    // Keep the step rail above the fixed copy/help controls.  On a short
-    // viewport its contents remain scrollable instead of becoming untappable
-    // behind those controls.
-    final sideRailTop = showSideStepNames ? 18.0 : 12.0;
-    final sideRailBottom = showSideStepNames ? 218.0 : 202.0;
-    const usageControlBottom = 16.0;
-    const copyControlBottom = 68.0;
-    final contentLeftPadding = isImageWorkspace
-        ? (_sideNavigationOnRight ? 16.0 : max(sideStepRailWidth + 14, 72.0))
-        : 16.0;
-    final contentRightPadding = isImageWorkspace && _sideNavigationOnRight
-        ? max(sideStepRailWidth + 14, 72.0)
-        : 16.0;
+    final showTopNavigation = isImageWorkspace && _imageNavigationOpen;
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 22,
-        title: Row(
-          children: [
-            Icon(Icons.auto_awesome, size: 25),
-            SizedBox(width: 8),
-            Expanded(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Text('Prompt Atelier'),
-                  SizedBox(width: 8),
-                  Text('v$appVersionLabel',
-                      style:
-                          TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
-                ]),
-              ),
-            ),
-          ],
-        ),
+        title: Row(children: [
+          const Icon(Icons.auto_awesome, size: 25),
+          const SizedBox(width: 8),
+          Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft,
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              const Text('Prompt Atelier'),
+              const SizedBox(width: 8),
+              Text('v$appVersionLabel', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+            ]),
+          )),
+        ]),
         actions: [
-          IconButton(
-            tooltip: '版本歷程',
-            onPressed: _showVersionHistory,
-            icon: const Icon(Icons.new_releases_outlined),
+          if (showTopNavigation) IconButton(
+            key: const ValueKey('navigation-home'),
+            tooltip: '返回選單',
+            onPressed: () {
+              FocusManager.instance.primaryFocus?.unfocus();
+              ++_stepScrollTicket;
+              setState(() { _imageNavigationOpen = false; _pageBottomPadding = _basePageBottomPadding; });
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted && _pageScrollController.hasClients) {
+                  _pageScrollController.jumpTo(_pageScrollController.position.minScrollExtent);
+                }
+              });
+            },
+            icon: const Icon(Icons.home_outlined),
           ),
-          IconButton(
-            tooltip: '匯出完整狀態',
-            onPressed: _downloadBackup,
-            icon: const Icon(Icons.save_alt),
-          ),
-          IconButton(
-            tooltip: '匯入完整狀態',
-            onPressed: _importBackup,
-            icon: const Icon(Icons.file_open_outlined),
-          ),
+          IconButton(tooltip: '版本歷程', onPressed: _showVersionHistory, icon: const Icon(Icons.new_releases_outlined)),
+          IconButton(tooltip: '匯出完整狀態', onPressed: _downloadBackup, icon: const Icon(Icons.save_alt)),
+          IconButton(tooltip: '匯入完整狀態', onPressed: _importBackup, icon: const Icon(Icons.file_open_outlined)),
           const SizedBox(width: 8),
         ],
       ),
-      body: Stack(
-        children: [
-          ListView(
-            key: _pageScrollKey,
-            controller: _pageScrollController,
-            // The trailing room is calculated only when a selected step needs
-            // it to reach the top; keeping it small by default avoids a large
-            // blank area after the content.
-            padding: EdgeInsets.fromLTRB(
-              contentLeftPadding,
-              16,
-              contentRightPadding,
-              _pageBottomPadding,
-            ),
-            children: [
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 1120),
-                child: _workspaceModeSelector(),
-              ),
-              if (isImageWorkspace) ...[
-                const SizedBox(height: 8),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 1120),
-                  child: _imageStepNavigation(),
-                ),
-              ],
+      body: Column(children: [
+        if (showTopNavigation) Material(
+          elevation: 4,
+          color: Theme.of(context).colorScheme.surface,
+          child: Center(child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1120),
+            child: Padding(padding: const EdgeInsets.fromLTRB(8, 6, 8, 6), child: _imageNavigation(pinned: true)),
+          )),
+        ),
+        Expanded(child: ListView(
+          key: _pageScrollKey,
+          controller: _pageScrollController,
+          padding: EdgeInsets.fromLTRB(16, 16, 16, _pageBottomPadding),
+          children: [
+            if (isImageWorkspace && !_imageNavigationOpen) ...[
+              Center(child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 760),
+                child: Card(margin: EdgeInsets.zero, child: Padding(
+                  padding: const EdgeInsets.all(14), child: _imageNavigation(pinned: false),
+                )),
+              )),
               const SizedBox(height: 12),
-              if (isImageWorkspace) ...[
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 1120),
-                  child: _imageAdultVisibilityControl(),
-                ),
-                const SizedBox(height: 12),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 1120),
-                  child: _globalTagSearchPanel(),
-                ),
-                const SizedBox(height: 12),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 1120),
-                  child: _progressiveBuilder(),
-                ),
-                const SizedBox(height: 6),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 1120),
-                  child: _backToTopButton(),
-                ),
-                const SizedBox(height: 6),
-                ConstrainedBox(
-                  key: _outputKey,
-                  constraints: const BoxConstraints(maxWidth: 1120),
-                  child: _outputPanel(),
-                ),
-                const SizedBox(height: 16),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 1120),
-                  child: _memoryPanel(),
-                ),
-                const SizedBox(height: 10),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 1120),
-                  child: _backToTopButton(),
-                ),
-              ] else
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 1120),
-                  child: _videoWorkspacePanel(),
-                ),
             ],
-          ),
-          if (isImageWorkspace)
-            Positioned(
-              left: _sideNavigationOnRight ? null : 6,
-              right: _sideNavigationOnRight ? 6 : null,
-              top: sideRailTop,
-              bottom: sideRailBottom,
-              child: SafeArea(
-                bottom: false,
-                child: SizedBox(
-                  width: sideStepRailWidth,
-                  child: Card(
-                    margin: EdgeInsets.zero,
-                    clipBehavior: Clip.antiAlias,
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 3, vertical: 6),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          showSideStepNames
-                              ? SizedBox(
-                                  width: 146,
-                                  height: 38,
-                                  child: FilledButton.tonalIcon(
-                                    style: FilledButton.styleFrom(
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 9),
-                                    ),
-                                    onPressed: _toggleSideNavigationSide,
-                                    icon: Icon(
-                                      _sideNavigationOnRight
-                                          ? Icons.keyboard_double_arrow_left
-                                          : Icons.keyboard_double_arrow_right,
-                                      size: 16,
-                                    ),
-                                    label: Text(
-                                      _sideNavigationOnRight ? '移到左側' : '移到右側',
-                                      style: const TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w800),
-                                    ),
-                                  ),
-                                )
-                              : IconButton.filledTonal(
-                                  constraints: const BoxConstraints.tightFor(
-                                      width: 38, height: 34),
-                                  padding: EdgeInsets.zero,
-                                  visualDensity: VisualDensity.compact,
-                                  tooltip: _sideNavigationOnRight
-                                      ? '將導覽按鈕移到左側'
-                                      : '將導覽按鈕移到右側',
-                                  onPressed: _toggleSideNavigationSide,
-                                  icon: Icon(
-                                    _sideNavigationOnRight
-                                        ? Icons.keyboard_double_arrow_left
-                                        : Icons.keyboard_double_arrow_right,
-                                    size: 17,
-                                  ),
-                                ),
-                          const Divider(height: 9),
-                          ...List.generate(_imageStepShortTitles.length,
-                              (index) {
-                            return Padding(
-                              padding: const EdgeInsets.only(bottom: 3),
-                              child: showSideStepNames
-                                  ? SizedBox(
-                                      width: 146,
-                                      height: 44,
-                                      child: FilledButton(
-                                        style: FilledButton.styleFrom(
-                                          padding: const EdgeInsets.symmetric(
-                                              horizontal: 9),
-                                          backgroundColor: _stepIndex == index
-                                              ? Theme.of(context)
-                                                  .colorScheme
-                                                  .primaryContainer
-                                              : Theme.of(context)
-                                                  .colorScheme
-                                                  .surfaceContainerHighest,
-                                          foregroundColor: _stepIndex == index
-                                              ? Theme.of(context)
-                                                  .colorScheme
-                                                  .onPrimaryContainer
-                                              : Theme.of(context)
-                                                  .colorScheme
-                                                  .onSurfaceVariant,
-                                        ),
-                                        onPressed: () => _openStep(index),
-                                        child: Align(
-                                          alignment: Alignment.centerLeft,
-                                          child: Text(
-                                            '${index + 1}  ${_imageStepShortTitles[index]}',
-                                            maxLines: 1,
-                                            style: const TextStyle(
-                                                fontSize: 12,
-                                                fontWeight: FontWeight.w800),
-                                          ),
-                                        ),
-                                      ),
-                                    )
-                                  : IconButton.filled(
-                                      constraints:
-                                          const BoxConstraints.tightFor(
-                                              width: 38, height: 38),
-                                      padding: EdgeInsets.zero,
-                                      visualDensity: VisualDensity.compact,
-                                      tooltip:
-                                          '${index + 1} ${_imageStepShortTitles[index]}',
-                                      onPressed: () => _openStep(index),
-                                      icon: Text('${index + 1}',
-                                          style: const TextStyle(
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.w800)),
-                                    ),
-                            );
-                          }),
-                          const Divider(height: 8),
-                          showSideStepNames
-                              ? SizedBox(
-                                  width: 146,
-                                  height: 44,
-                                  child: FilledButton.tonalIcon(
-                                    style: FilledButton.styleFrom(
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 9),
-                                    ),
-                                    onPressed: _scrollToOutput,
-                                    icon: const Icon(
-                                        Icons.vertical_align_bottom,
-                                        size: 16),
-                                    label: const Text('提示詞',
-                                        style: TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w800)),
-                                  ),
-                                )
-                              : IconButton.filled(
-                                  constraints: const BoxConstraints.tightFor(
-                                      width: 38, height: 38),
-                                  padding: EdgeInsets.zero,
-                                  visualDensity: VisualDensity.compact,
-                                  tooltip: '前往中英文提示詞輸出',
-                                  onPressed: _scrollToOutput,
-                                  icon: const Icon(Icons.vertical_align_bottom,
-                                      size: 17),
-                                ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          Positioned(
-            left: _sideNavigationOnRight ? null : 8,
-            right: _sideNavigationOnRight ? 8 : null,
-            bottom: usageControlBottom,
-            child: SafeArea(
-              child: IconButton.filledTonal(
-                constraints:
-                    const BoxConstraints.tightFor(width: 42, height: 38),
-                tooltip: '使用提示',
-                onPressed: _showUsageTips,
-                icon: const Icon(Icons.help_outline, size: 19),
-              ),
-            ),
-          ),
-          if (isImageWorkspace)
-            Positioned(
-              left: _sideNavigationOnRight ? null : 6,
-              right: _sideNavigationOnRight ? 6 : null,
-              // Keep the fixed positive/negative copy controls clear of the
-              // lower usage-prompt button and browser safe-area controls.
-              bottom: copyControlBottom,
-              child: SafeArea(
-                child: SizedBox(
-                  width: 56,
-                  child: Card(
-                    margin: EdgeInsets.zero,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 3, vertical: 7),
-                      child: Column(
-                        children: [
-                          const Text('複製',
-                              style: TextStyle(
-                                  fontSize: 10, fontWeight: FontWeight.w700)),
-                          const SizedBox(height: 6),
-                          IconButton.filled(
-                              constraints: const BoxConstraints.tightFor(
-                                  width: 44, height: 42),
-                              padding: EdgeInsets.zero,
-                              visualDensity: VisualDensity.compact,
-                              iconSize: 16,
-                              tooltip: '複製正向英文標籤',
-                              onPressed: () => _copy(_positiveText, '正向英文標籤',
-                                  showFeedback: true),
-                              icon: const Text('正',
-                                  style: TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w800))),
-                          const SizedBox(height: 6),
-                          IconButton.filled(
-                              constraints: const BoxConstraints.tightFor(
-                                  width: 44, height: 42),
-                              padding: EdgeInsets.zero,
-                              visualDensity: VisualDensity.compact,
-                              iconSize: 16,
-                              tooltip: '複製負面英文標籤',
-                              onPressed: () => _copy(_negativeText, '負面英文標籤',
-                                  showFeedback: true),
-                              icon: const Text('負',
-                                  style: TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w800))),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
+            ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1120), child: _workspaceModeSelector()),
+            const SizedBox(height: 12),
+            if (isImageWorkspace) ...[
+              ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1120), child: _imageAdultVisibilityControl()),
+              const SizedBox(height: 12),
+              ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1120), child: _globalTagSearchPanel()),
+              if (_imageNavigationOpen) ...[
+                const SizedBox(height: 12),
+                if (!_imageOutputOpen) ...[
+                  ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1120), child: _progressiveBuilder()),
+                  const SizedBox(height: 6),
+                  ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1120), child: _backToTopButton()),
+                  const SizedBox(height: 6),
+                ],
+                ConstrainedBox(key: _outputKey, constraints: const BoxConstraints(maxWidth: 1120), child: _outputPanel()),
+                const SizedBox(height: 16),
+                ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1120), child: _memoryPanel()),
+                const SizedBox(height: 10),
+                ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1120), child: _backToTopButton()),
+              ],
+            ] else
+              ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1120), child: _videoWorkspacePanel()),
+            const SizedBox(height: 12),
+            Align(alignment: Alignment.center, child: TextButton.icon(
+              key: const ValueKey('usage-tips-bottom'), onPressed: _showUsageTips,
+              icon: const Icon(Icons.help_outline, size: 19), label: const Text('使用提示'),
+            )),
+          ],
+        )),
+      ]),
     );
+
   }
 }
 

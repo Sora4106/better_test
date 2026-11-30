@@ -27,6 +27,8 @@ void main() {
         jsonEncode({'stepLayoutVersion': 7, 'stepIndex': 0});
     app.main();
     await tester.pumpAndSettle();
+    tester.widget<FilledButton>(find.byKey(const ValueKey('home-navigation-step-0'))).onPressed!();
+    await tester.pumpAndSettle();
     final category =
         find.widgetWithText(ChoiceChip, sceneCategoryNames['home']!);
     expect(category, findsOneWidget);
@@ -34,9 +36,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.binding.setSurfaceSize(const Size(390, 844));
     await tester.pumpAndSettle();
-    final nav = find.byTooltip('1 場景');
-    final button = find.ancestor(of: nav, matching: find.byType(IconButton));
-    tester.widget<IconButton>(button.first).onPressed!();
+    tester.widget<FilledButton>(find.byKey(const ValueKey('top-navigation-step-0'))).onPressed!();
     await tester.pumpAndSettle();
     final scene =
         find.widgetWithText(FilterChip, '陽光灑落的閣樓臥室  ·  sunlit attic bedroom');

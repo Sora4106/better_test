@@ -35,7 +35,7 @@ void main() {
     app.main();
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    await tester.tap(find.text('4 服裝與穿脫'));
+    await tester.tap(find.byKey(const ValueKey('home-navigation-step-3')));
     await tester.pumpAndSettle();
     final panel =
         find.byKey(const PageStorageKey<String>('outfit-reference-0'));

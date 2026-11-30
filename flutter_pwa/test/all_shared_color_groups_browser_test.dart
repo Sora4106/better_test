@@ -110,7 +110,7 @@ void main() {
 
     // Use the visible shared palette, apply an outfit shade, and check that
     // another person and the original hair choice stay independent.
-    await tester.tap(find.text('4 服裝與穿脫'));
+    await tester.tap(find.byKey(const ValueKey('home-navigation-step-3')));
     await tester.pumpAndSettle();
     final panel = find.byKey(const PageStorageKey<String>('outfit-palette-0'));
     final header =

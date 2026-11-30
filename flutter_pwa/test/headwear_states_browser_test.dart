@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'package:betterwaifu_prompt_builder/main.dart' as app;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'support/english_preview.dart';
 
 void main() {
   testWidgets('headwear states are selectable and survive reload',
@@ -34,7 +35,7 @@ void main() {
     app.main();
     await tester.pumpAndSettle();
     tester
-        .widget<FilledButton>(find.widgetWithText(FilledButton, '4 服裝與穿脫'))
+        .widget<FilledButton>(find.byKey(const ValueKey('home-navigation-step-3')))
         .onPressed!();
     await tester.pumpAndSettle();
     final category = find.widgetWithText(ChoiceChip, '帽子／帽兜狀態');
@@ -69,6 +70,7 @@ void main() {
         ]));
     await tester.tap(find.byIcon(Icons.vertical_align_bottom).last);
     await tester.pumpAndSettle();
+    await openEnglishPreview(tester);
     final output = tester
         .widget<TextField>(find.byWidgetPredicate((widget) =>
             widget is TextField && widget.readOnly && widget.maxLines == 14))
