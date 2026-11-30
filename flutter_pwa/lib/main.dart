@@ -7702,6 +7702,8 @@ const _emotionBranches = <({String id, String zh, String en, String description}
   (id: 'shy', zh: '羞澀緊張', en: 'Shy and nervous', description: '從靦腆閃躲到逐漸放鬆 · From shy hesitation to relief'),
   (id: 'playful', zh: '俏皮主動', en: 'Playful confidence', description: '從好奇打量到自信微笑 · From curiosity to confidence'),
   (id: 'dreamy', zh: '沉醉恍惚', en: 'Dreamy and absorbed', description: '從專注投入到平靜餘韻 · From absorbed attention to calm'),
+  (id: 'anticipation', zh: '期待心動', en: 'Growing anticipation', description: '從期待注視到害羞滿足 · From anticipation to a bashful smile'),
+  (id: 'surprise', zh: '驚喜釋懷', en: 'Surprise and relief', description: '從意外驚訝到安心釋懷 · From surprise to relieved happiness'),
 ];
 
 const _adultEmotionStages = <({String id, String branch, String zh, String en, String detail, String prompt})>[
@@ -7725,6 +7727,16 @@ const _adultEmotionStages = <({String id, String branch, String zh, String en, S
   (id: 'adult_emotion_stage_dreamy_2', branch: 'dreamy', zh: '2・迷離投入', en: '2 · Dreamy attention', detail: '迷離半閉眼、微微臉紅', prompt: 'dreamy expression, half-closed eyes, light blush'),
   (id: 'adult_emotion_stage_dreamy_3', branch: 'dreamy', zh: '3・沉醉反應', en: '3 · Overwhelmed expression', detail: '閉眼、臉頰通紅、嘴唇微張', prompt: 'overwhelmed expression, closed eyes, heavy blush, parted lips'),
   (id: 'adult_emotion_stage_dreamy_4', branch: 'dreamy', zh: '4・平靜餘韻', en: '4 · Peaceful afterglow', detail: '平靜閉眼、帶著微笑', prompt: 'peaceful expression, closed eyes, soft smile'),
+  (id: 'adult_emotion_stage_anticipation_1', branch: 'anticipation', zh: '1・期待目光', en: '1 · Anticipating gaze', detail: '帶著期待注視，嘴唇微張', prompt: 'anticipating expression, looking at viewer, parted lips'),
+  (id: 'adult_emotion_stage_anticipation_2', branch: 'anticipation', zh: '2・微紅心動', en: '2 · Eager blush', detail: '期待地注視，臉頰微紅', prompt: 'eager expression, looking at viewer, light blush, soft smile'),
+  (id: 'adult_emotion_stage_anticipation_3', branch: 'anticipation', zh: '3・緊張期待', en: '3 · Nervous anticipation', detail: '緊張地移開視線，臉紅並微張嘴唇', prompt: 'anticipating expression, nervous, averted gaze, blush, parted lips'),
+  (id: 'adult_emotion_stage_anticipation_4', branch: 'anticipation', zh: '4・心動加深', en: '4 · Deepening excitement', detail: '興奮地半閉眼，臉頰通紅', prompt: 'excited expression, half-closed eyes, heavy blush, parted lips'),
+  (id: 'adult_emotion_stage_anticipation_5', branch: 'anticipation', zh: '5・含羞滿足', en: '5 · Bashful contentment', detail: '害羞地閉眼微笑，臉頰泛紅', prompt: 'content expression, shy, closed eyes, blush, soft smile'),
+  (id: 'adult_emotion_stage_surprise_1', branch: 'surprise', zh: '1・意外注意', en: '1 · Unexpected attention', detail: '注意到變化，睜大眼睛、嘴唇微張', prompt: 'surprised expression, wide-eyed, parted lips'),
+  (id: 'adult_emotion_stage_surprise_2', branch: 'surprise', zh: '2・驚訝泛紅', en: '2 · Surprised blush', detail: '驚訝地注視，臉頰微紅', prompt: 'surprised expression, looking at viewer, light blush, open mouth'),
+  (id: 'adult_emotion_stage_surprise_3', branch: 'surprise', zh: '3・慌張閃躲', en: '3 · Flustered glance', detail: '慌張地移開視線，臉頰通紅', prompt: 'surprised expression, flustered, averted gaze, heavy blush, parted lips'),
+  (id: 'adult_emotion_stage_surprise_4', branch: 'surprise', zh: '4・放下緊張', en: '4 · Easing tension', detail: '神情漸漸放鬆，半閉眼並微笑', prompt: 'relieved expression, half-closed eyes, light blush, soft smile'),
+  (id: 'adult_emotion_stage_surprise_5', branch: 'surprise', zh: '5・安心喜悅', en: '5 · Relieved delight', detail: '安心地閉眼露出笑容', prompt: 'relieved expression, closed eyes, smile'),
 ];
 
 const _emotionRefinements = <String, List<({String zh, String en})>>{
@@ -9998,6 +10010,8 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
   int _stepIndex = 0;
   String _workspaceMode = 'image';
   bool _sideNavigationOnRight = false;
+  bool _simpleLayout = true;
+  final Set<String> _expandedPickerCategoryLists = <String>{};
   int _globalSearchPersonIndex = 0;
   int _stepScrollTicket = 0;
   static const double _basePageBottomPadding = 24;
@@ -15616,6 +15630,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
       _stepIndex = savedStep.clamp(0, _imageStepTitles.length - 1).toInt();
       _workspaceMode = data['workspaceMode'] == 'video' ? 'video' : 'image';
       _sideNavigationOnRight = data['sideNavigationOnRight'] == true;
+      _simpleLayout = data['simpleLayout'] != false;
       _gender = '${data['gender'] ?? '女性'}';
       _model = '${data['model'] ?? 'Amanatsu 1.1'}';
       _sampler = '${data['sampler'] ?? 'Euler a'}';
@@ -15724,6 +15739,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
         'stepLayoutVersion': _stepLayoutVersion,
         'workspaceMode': _workspaceMode,
         'sideNavigationOnRight': _sideNavigationOnRight,
+        'simpleLayout': _simpleLayout,
         'gender': _gender,
         'model': _model,
         'sampler': _sampler,
@@ -26649,6 +26665,24 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
     final maxOptionsHeight =
         MediaQuery.sizeOf(context).height < 720 ? 360.0 : 520.0;
     final hasSceneCategories = groups.any(sceneCategoryNames.containsValue);
+    final showAllCategories = !_simpleLayout ||
+        _expandedPickerCategoryLists.contains(expansionKey) ||
+        groups.length <= 8;
+    final preferredGroups = hasSceneCategories
+        ? [
+            ...groups.where((group) => group.startsWith('室內・')).take(3),
+            ...groups.where((group) => group.startsWith('戶外・')).take(3),
+            _cameraFramingGroup,
+            _sceneLightingGroup,
+          ].where(groups.contains).toSet()
+        : groups.take(8).toSet();
+    final shownGroups = showAllCategories
+        ? groups
+        : groups.where((group) => preferredGroups.contains(group) ||
+            (isExpanded && group == currentGroup)).toList();
+    final hiddenGroups = groups.where((group) => !shownGroups.contains(group)).toList();
+    final hiddenSelected = hiddenGroups.fold<int>(
+        0, (total, group) => total + selectedCountForGroup(group));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -26669,7 +26703,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
           itemHeight: verticalGroups ? 58 : hasSceneCategories ? 70 : 52,
           maxColumns: verticalGroups ? 1 :
               hasSceneCategories ? 4 : 6,
-          children: groups.map((group) {
+          children: shownGroups.map((group) {
             final selectedCount = selectedCountForGroup(group);
             final tone = _pickerLayerTone(group);
             final isActive = isExpanded && group == currentGroup;
@@ -26688,21 +26722,23 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
                       fontWeight: FontWeight.w800,
                     ),
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    selectedCount == 0
-                        ? '尚未選擇'
-                        : selectedSummaryForGroup(group),
-                    softWrap: false,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: _pickerLayerText(tone, selected: isActive)
-                          .withValues(alpha: .82),
-                      fontSize: 10,
+                  if (!_simpleLayout || selectedCount > 0) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      selectedCount == 0
+                          ? '尚未選擇'
+                          : selectedSummaryForGroup(group),
+                      softWrap: false,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: _pickerLayerText(tone, selected: isActive)
+                            .withValues(alpha: .82),
+                        fontSize: 10,
+                      ),
                     ),
-                  ),
+                  ],
                 ],
               ),
               selected: isActive,
@@ -26729,6 +26765,26 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
             );
           }).toList(),
         ),
+        if (_simpleLayout && groups.length > 8 &&
+            (hiddenGroups.isNotEmpty ||
+                _expandedPickerCategoryLists.contains(expansionKey)))
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              key: ValueKey('more-picker-categories:$expansionKey'),
+              onPressed: () => setState(() {
+                if (showAllCategories) {
+                  _expandedPickerCategoryLists.remove(expansionKey);
+                } else {
+                  _expandedPickerCategoryLists.add(expansionKey);
+                }
+              }),
+              icon: Icon(showAllCategories ? Icons.expand_less : Icons.expand_more),
+              label: Text(showAllCategories
+                  ? '收合其他分類 · Show fewer'
+                  : '更多分類（${hiddenGroups.length}${hiddenSelected > 0 ? '，已選 $hiddenSelected 項' : ''}） · More categories'),
+            ),
+          ),
         if (isExpanded) ...[
           const SizedBox(height: 8),
           Container(
@@ -28502,6 +28558,24 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
                       (_isExpressionPickerGroup(pickerGroup) &&
                           _expressionSubgroupForTag(tag) == pickerGroup))
                   .length;
+          final sectionListKey = 'pose-sections:$index';
+          final showAllSections = !_simpleLayout ||
+              _expandedPickerCategoryLists.contains(sectionListKey) ||
+              sectionNames.length <= 6;
+          final preferredSections = <String>{
+            ...sectionNames.take(5),
+            if (sectionNames.length > 7) sectionNames[7],
+            if (_showAdult && sectionNames.length > 8) sectionNames[8],
+            currentSection,
+          };
+          final shownSections = showAllSections
+              ? sectionNames
+              : sectionNames.where(preferredSections.contains).toList();
+          final hiddenSections = sectionNames
+              .where((section) => !shownSections.contains(section)).toList();
+          final hiddenSectionSelections = hiddenSections.fold<int>(
+              0, (total, section) => total + sections[section]!.fold<int>(
+                  0, (sum, group) => sum + selectedCountForPickerGroup(group)));
           return Card(
             margin: const EdgeInsets.only(bottom: 10),
             color: Theme.of(context)
@@ -28697,7 +28771,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
                     minItemWidth: 150,
                     itemHeight: 50,
                     maxColumns: 5,
-                    children: sectionNames.map((section) {
+                    children: shownSections.map((section) {
                       final selected = section == currentSection;
                       final sectionGroups =
                           sections[section] ?? const <String>[];
@@ -28739,6 +28813,26 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
                       );
                     }).toList(),
                   ),
+                  if (_simpleLayout && sectionNames.length > 6 &&
+                      (hiddenSections.isNotEmpty ||
+                          _expandedPickerCategoryLists.contains(sectionListKey)))
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        key: ValueKey('more-pose-sections:$index'),
+                        onPressed: () => setState(() {
+                          if (showAllSections) {
+                            _expandedPickerCategoryLists.remove(sectionListKey);
+                          } else {
+                            _expandedPickerCategoryLists.add(sectionListKey);
+                          }
+                        }),
+                        icon: Icon(showAllSections ? Icons.expand_less : Icons.expand_more),
+                        label: Text(showAllSections
+                            ? '收合姿勢分類 · Show fewer'
+                            : '更多姿勢分類（${hiddenSections.length}${hiddenSectionSelections > 0 ? '，已選 $hiddenSectionSelections 項' : ''}） · More pose categories'),
+                      ),
+                    ),
                   const SizedBox(height: 12),
                   _stepTagPicker(
                     currentGroups,
@@ -31497,16 +31591,18 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
                 ),
               ],
             ),
-            const SizedBox(height: 7),
-            Text(
-              video
-                  ? '以場景順序、角色部位動作、鏡頭與音訊組合影片用自然語句。'
-                  : '建立可貼到 Amanatsu 1.1 的圖片提示詞與負面提示詞。',
-              style: TextStyle(
-                fontSize: 12,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
+            if (!_simpleLayout) ...[
+              const SizedBox(height: 7),
+              Text(
+                video
+                    ? '以場景順序、角色部位動作、鏡頭與音訊組合影片用自然語句。'
+                    : '建立可貼到 Amanatsu 1.1 的圖片提示詞與負面提示詞。',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
               ),
-            ),
+            ],
           ],
         ),
       ),
@@ -31587,6 +31683,43 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
       },
     );
   }
+
+  Widget _layoutModeControl() => Card(
+        margin: EdgeInsets.zero,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 5,
+            children: [
+              const Text('畫面顯示 · Layout',
+                  style: TextStyle(fontWeight: FontWeight.w700)),
+              ChoiceChip(
+                key: const ValueKey('layout-simple'),
+                label: const Text('簡潔 · Simple'),
+                selected: _simpleLayout,
+                onSelected: (_) => setState(() {
+                  if (!_simpleLayout) _expandedPickerCategoryLists.clear();
+                  _simpleLayout = true;
+                  _persist();
+                }),
+              ),
+              ChoiceChip(
+                key: const ValueKey('layout-full'),
+                label: const Text('完整 · Full'),
+                selected: !_simpleLayout,
+                onSelected: (_) => setState(() {
+                  _simpleLayout = false;
+                  _persist();
+                }),
+              ),
+              Text(_simpleLayout ? '常用分類優先；其他分類可展開' : '顯示所有分類',
+                  style: const TextStyle(fontSize: 11)),
+            ],
+          ),
+        ),
+      );
 
   Widget _imageAdultVisibilityControl() {
     return Card(
@@ -34097,6 +34230,11 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
                 child: _workspaceModeSelector(),
               ),
               if (isImageWorkspace) ...[
+                const SizedBox(height: 8),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1120),
+                  child: _layoutModeControl(),
+                ),
                 const SizedBox(height: 8),
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 1120),

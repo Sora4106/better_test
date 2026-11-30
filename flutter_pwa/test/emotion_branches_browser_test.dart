@@ -61,6 +61,23 @@ void main() {
       expect(tester.widget<ChoiceChip>(stage).selected, isTrue);
     }
 
+    for (final branch in ['anticipation', 'surprise']) {
+      final group = find.byKey(PageStorageKey('emotion-branch:0:$branch'));
+      expect(group, findsOneWidget);
+      final header =
+          find.descendant(of: group, matching: find.byType(ListTile)).first;
+      tester.widget<ListTile>(header).onTap!();
+      await tester.pumpAndSettle();
+      for (var level = 1; level <= 5; level++) {
+        final stage = find.byKey(ValueKey(
+            'adult-emotion-stage:0:adult_emotion_stage_${branch}_$level'));
+        expect(stage, findsOneWidget);
+        tester.widget<ChoiceChip>(stage).onSelected!(true);
+        await tester.pumpAndSettle();
+        expect(tester.widget<ChoiceChip>(stage).selected, isTrue);
+      }
+    }
+
     void refine(String category, String value) {
       final field = find.byKey(ValueKey('emotion-refinement:0:$category'));
       tester.widget<DropdownButtonFormField<String>>(field).onChanged!(value);
@@ -77,7 +94,7 @@ void main() {
         saved['personSelectedIds']['0'],
         containsAll([
           'pose_head_chin_raised',
-          'adult_emotion_stage_dreamy_3',
+          'adult_emotion_stage_surprise_5',
         ]));
     expect(saved['personSelectedIds']['0'],
         isNot(contains('adult_emotion_stage_building')));
@@ -95,10 +112,7 @@ void main() {
             widget is TextField && widget.readOnly && widget.maxLines == 14))
         .controller!
         .text;
-    expect(
-        output(),
-        contains(
-            'overwhelmed expression, heavy blush, looking down, soft smile'));
+    expect(output(), contains('relieved expression, looking down, soft smile'));
     expect(output(), contains('relaxed expression, soft smile'));
     expect(output(), contains('sitting back to back'));
     expect(tester.takeException(), isNull);
@@ -107,10 +121,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.vertical_align_bottom).last);
     await tester.pumpAndSettle();
-    expect(
-        output(),
-        contains(
-            'overwhelmed expression, heavy blush, looking down, soft smile'));
+    expect(output(), contains('relieved expression, looking down, soft smile'));
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
