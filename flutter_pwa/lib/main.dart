@@ -10363,6 +10363,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
   int _peopleCount = 1;
   int _stepIndex = 0;
   String _workspaceMode = 'image';
+  bool _choosingWorkspace = true;
   bool _imageNavigationOpen = false;
   bool _imageOutputOpen = false;
   bool _englishPromptPreviewOpen = false;
@@ -31671,11 +31672,13 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
   }
 
   void _setWorkspaceMode(String mode) {
-    if (mode == _workspaceMode) return;
     FocusManager.instance.primaryFocus?.unfocus();
+    ++_stepScrollTicket;
     setState(() {
       _workspaceMode = mode == 'video' ? 'video' : 'image';
+      _choosingWorkspace = false;
       _imageNavigationOpen = false;
+      _imageOutputOpen = false;
       _pageBottomPadding = _basePageBottomPadding;
       _persist();
     });
@@ -31686,6 +31689,17 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
         duration: const Duration(milliseconds: 240),
         curve: Curves.easeOutCubic,
       );
+    });
+  }
+
+  void _returnToWorkspaceChoice() {
+    FocusManager.instance.primaryFocus?.unfocus();
+    ++_stepScrollTicket;
+    setState(() {
+      _choosingWorkspace = true;
+      _imageNavigationOpen = false;
+      _imageOutputOpen = false;
+      _pageBottomPadding = _basePageBottomPadding;
     });
   }
 
@@ -31706,12 +31720,14 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
               maxColumns: 2,
               children: [
                 ChoiceChip(
+                  key: const ValueKey('choose-workspace-image'),
                   avatar: const Icon(Icons.image_outlined, size: 18),
                   label: const Center(child: Text('圖片提示詞')),
                   selected: !video,
                   onSelected: (_) => _setWorkspaceMode('image'),
                 ),
                 ChoiceChip(
+                  key: const ValueKey('choose-workspace-video'),
                   avatar: const Icon(Icons.movie_creation_outlined, size: 18),
                   label: const Center(child: Text('影片動態分鏡')),
                   selected: video,
@@ -31721,9 +31737,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
             ),
             const SizedBox(height: 7),
             Text(
-              video
-                  ? '以場景順序、角色部位動作、鏡頭與音訊組合影片用自然語句。'
-                  : '建立可貼到 Amanatsu 1.1 的圖片提示詞與負面提示詞。',
+              '選擇要使用的製作類型。',
               style: TextStyle(
                 fontSize: 12,
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -34244,28 +34258,43 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
           )),
         ]),
         actions: [
-          if (showTopNavigation) IconButton(
-            key: const ValueKey('navigation-home'),
-            tooltip: '返回選單',
-            onPressed: () {
-              FocusManager.instance.primaryFocus?.unfocus();
-              ++_stepScrollTicket;
-              setState(() { _imageNavigationOpen = false; _pageBottomPadding = _basePageBottomPadding; });
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (mounted && _pageScrollController.hasClients) {
-                  _pageScrollController.jumpTo(_pageScrollController.position.minScrollExtent);
-                }
-              });
-            },
-            icon: const Icon(Icons.home_outlined),
-          ),
           IconButton(tooltip: '版本歷程', onPressed: _showVersionHistory, icon: const Icon(Icons.new_releases_outlined)),
           IconButton(tooltip: '匯出完整狀態', onPressed: _downloadBackup, icon: const Icon(Icons.save_alt)),
           IconButton(tooltip: '匯入完整狀態', onPressed: _importBackup, icon: const Icon(Icons.file_open_outlined)),
           const SizedBox(width: 8),
         ],
       ),
-      body: Column(children: [
+      bottomNavigationBar: _choosingWorkspace
+          ? null
+          : SafeArea(
+              top: false,
+              child: Material(
+                elevation: 4,
+                color: Theme.of(context).colorScheme.surface,
+                child: SizedBox(
+                  height: 52,
+                  child: Center(
+                    child: IconButton(
+                      key: const ValueKey('navigation-home'),
+                      tooltip: '返回製作類型',
+                      onPressed: _returnToWorkspaceChoice,
+                      icon: const Icon(Icons.home_outlined),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+      body: _choosingWorkspace
+          ? Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(16),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 720),
+                  child: _workspaceModeSelector(),
+                ),
+              ),
+            )
+          : Column(children: [
         if (showTopNavigation) Material(
           elevation: 4,
           color: Theme.of(context).colorScheme.surface,
@@ -34288,8 +34317,6 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
               )),
               const SizedBox(height: 12),
             ],
-            ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1120), child: _workspaceModeSelector()),
-            const SizedBox(height: 12),
             if (isImageWorkspace) ...[
               ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1120), child: _imageAdultVisibilityControl()),
               const SizedBox(height: 12),

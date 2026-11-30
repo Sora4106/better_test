@@ -9,6 +9,7 @@ import 'package:betterwaifu_prompt_builder/main.dart' as app;
 import 'package:betterwaifu_prompt_builder/unified_color_palette.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'support/workspace_choice.dart';
 
 void main() {
   testWidgets('every colour picker covers the shared palette', (tester) async {
@@ -36,6 +37,7 @@ void main() {
       'stepLayoutVersion': 7,
     });
     app.main();
+    await enterImageWorkspace(tester);
     await tester.pumpAndSettle();
     final dynamic state = tester.state(find.byType(app.PromptBuilderApp));
     final expected = unifiedPromptColors.map((color) => color.en).toSet();

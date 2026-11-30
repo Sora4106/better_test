@@ -10,6 +10,7 @@ import 'package:betterwaifu_prompt_builder/clothing_part_glyph.dart';
 import 'package:betterwaifu_prompt_builder/main.dart' as app;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'support/workspace_choice.dart';
 import 'support/english_preview.dart';
 
 void main() {
@@ -28,6 +29,7 @@ void main() {
     html.window.localStorage['betterwaifu_prompt_builder_state_v1'] =
         jsonEncode({'stepLayoutVersion': 7});
     app.main();
+    await enterImageWorkspace(tester);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     final search = find.byWidgetPredicate((widget) =>
@@ -66,6 +68,7 @@ void main() {
       'stepLayoutVersion': 7,
     });
     app.main();
+    await enterImageWorkspace(tester);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pumpAndSettle();
@@ -99,6 +102,7 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(1440, 1050));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     app.main();
+    await enterImageWorkspace(tester);
     await tester.pumpAndSettle();
 
     Future<void> toggleScene(String query, String english) async {
@@ -155,6 +159,7 @@ void main() {
     }
     await tester.pumpWidget(const SizedBox.shrink());
     app.main();
+    await enterImageWorkspace(tester);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pumpAndSettle();
@@ -173,6 +178,7 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(1440, 1050));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     app.main();
+    await enterImageWorkspace(tester);
     await tester.pumpAndSettle();
 
     final poseStep = find.byKey(const ValueKey('home-navigation-step-4'));
@@ -219,6 +225,7 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(1440, 1050));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     app.main();
+    await enterImageWorkspace(tester);
     await tester.pumpAndSettle();
 
     final search = find.byWidgetPredicate((widget) =>

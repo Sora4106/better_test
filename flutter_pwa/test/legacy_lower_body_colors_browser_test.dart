@@ -8,6 +8,7 @@ import 'dart:convert';
 import 'package:betterwaifu_prompt_builder/main.dart' as app;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'support/workspace_choice.dart';
 
 void main() {
   testWidgets('legacy colours migrate without replacing independent choices',
@@ -44,6 +45,7 @@ void main() {
       'stepLayoutVersion': 7,
     });
     app.main();
+    await enterImageWorkspace(tester);
     await tester.pumpAndSettle();
     final saved = jsonDecode(
             html.window.localStorage['betterwaifu_prompt_builder_state_v1']!)

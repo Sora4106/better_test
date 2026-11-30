@@ -8,6 +8,7 @@ import 'dart:convert';
 import 'package:betterwaifu_prompt_builder/main.dart' as app;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'support/workspace_choice.dart';
 
 void main() {
   testWidgets('shared outfit palette fits a phone and can be searched',
@@ -33,6 +34,7 @@ void main() {
       'stepLayoutVersion': 7,
     });
     app.main();
+    await enterImageWorkspace(tester);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     await tester.tap(find.byKey(const ValueKey('home-navigation-step-3')));

@@ -9,6 +9,7 @@ import 'package:betterwaifu_prompt_builder/expanded_scene_data.dart';
 import 'package:betterwaifu_prompt_builder/main.dart' as app;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'support/workspace_choice.dart';
 
 void main() {
   testWidgets('scene categories remain usable on a narrow screen',
@@ -26,6 +27,7 @@ void main() {
     html.window.localStorage['betterwaifu_prompt_builder_state_v1'] =
         jsonEncode({'stepLayoutVersion': 7, 'stepIndex': 0});
     app.main();
+    await enterImageWorkspace(tester);
     await tester.pumpAndSettle();
     tester.widget<FilledButton>(find.byKey(const ValueKey('home-navigation-step-0'))).onPressed!();
     await tester.pumpAndSettle();

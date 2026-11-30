@@ -8,6 +8,7 @@ import 'dart:convert';
 import 'package:betterwaifu_prompt_builder/main.dart' as app;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'support/workspace_choice.dart';
 
 void main() {
   testWidgets('hair palette is below selected tags and keeps person colours independent',
@@ -31,6 +32,7 @@ void main() {
       'stepLayoutVersion': 7,
     });
     app.main();
+    await enterImageWorkspace(tester);
     await tester.pumpAndSettle();
     tester.widget<FilledButton>(
         find.byKey(const ValueKey('home-navigation-step-2'))).onPressed!();

@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'package:betterwaifu_prompt_builder/main.dart' as app;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'support/workspace_choice.dart';
 
 void main() {
   testWidgets('central navigation opens a pinned, responsive toolbar and preserves data', (tester) async {
@@ -27,6 +28,7 @@ void main() {
       'stepLayoutVersion': 7,
     });
     app.main();
+    await enterImageWorkspace(tester);
     await tester.pumpAndSettle();
     Finder key(String name) => find.byKey(ValueKey(name));
     expect(key('home-navigation-step-0'), findsOneWidget);
@@ -78,6 +80,9 @@ void main() {
     expect(saved['showAdult'], isTrue);
     tester.widget<IconButton>(key('navigation-home')).onPressed!();
     await tester.pumpAndSettle();
+    expect(key('choose-workspace-image'), findsOneWidget);
+    expect(key('choose-workspace-video'), findsOneWidget);
+    await enterImageWorkspace(tester);
     expect(key('home-navigation-step-0'), findsOneWidget);
     expect(key('top-navigation-step-0'), findsNothing);
     expect(tester.takeException(), isNull);
