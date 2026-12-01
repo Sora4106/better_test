@@ -1271,6 +1271,7 @@ class _GeneratedOutputTag {
     this.personClothingExtraValue,
     this.personPoseExtraValue,
     this.originalOutfitVariantValue,
+    this.customSceneValue,
     this.sharedPoseExtraValue,
     this.extraPositiveValue,
     this.prepromptValue,
@@ -1289,6 +1290,7 @@ class _GeneratedOutputTag {
   final String? personClothingExtraValue;
   final String? personPoseExtraValue;
   final String? originalOutfitVariantValue;
+  final String? customSceneValue;
   final String? sharedPoseExtraValue;
   final String? extraPositiveValue;
   final String? prepromptValue;
@@ -6351,6 +6353,56 @@ List<TagItem> _createScopedClothingTags() {
     }
   }
 
+  // Official Danbooru wear-state tags retain their garment scope so hiding
+  // or restoring that part also hides or restores its associated phrase.
+  tags.addAll([
+    TagItem(
+      id: 'clothing_scope_skirt_wear_around_ankles',
+      group: _scopedClothingGroup('skirt', 'wear'),
+      zh: '裙子褪到腳踝',
+      en: 'skirt around ankles',
+      order: 2,
+      adult: true,
+      support: 'official',
+    ),
+    TagItem(
+      id: 'clothing_scope_costume_wear_pajamas_pull',
+      group: _scopedClothingGroup('costume', 'wear'),
+      zh: '拉動睡衣',
+      en: 'pajamas pull',
+      order: 2,
+      adult: true,
+      support: 'official',
+    ),
+    TagItem(
+      id: 'clothing_scope_outerwear_wear_robe_slip',
+      group: _scopedClothingGroup('outerwear', 'wear'),
+      zh: '睡袍滑落',
+      en: 'robe slip',
+      order: 2,
+      adult: true,
+      support: 'official',
+    ),
+    TagItem(
+      id: 'clothing_scope_top_wear_strap_lift',
+      group: _scopedClothingGroup('top', 'wear'),
+      zh: '提起衣物帶子',
+      en: 'strap lift',
+      order: 2,
+      adult: true,
+      support: 'official',
+    ),
+    TagItem(
+      id: 'clothing_scope_costume_wear_untied_bikini_top',
+      group: _scopedClothingGroup('costume', 'wear'),
+      zh: '解開比基尼上衣繫帶',
+      en: 'untied bikini top',
+      order: 2,
+      adult: true,
+      support: 'official',
+    ),
+  ]);
+
   addMany('top', 'style', [
     [
       'puff_sleeve',
@@ -8622,6 +8674,14 @@ List<TagItem> _seedTags() => [
       _tag('clothing_choker', '配件', '頸圈', 'choker', 2),
       _tag('clothing_hat', '配件', '帽子', 'hat', 2),
       const TagItem(
+        id: 'clothing_wear_clothes_in_front',
+        group: _legacyClothingWearGroup,
+        zh: '衣物放在身前遮擋',
+        en: 'clothes in front',
+        order: 2,
+        support: 'official',
+      ),
+      const TagItem(
           id: 'headwear_state_hat_on',
           group: _legacyClothingWearGroup,
           zh: '戴著帽子（描述）',
@@ -10332,6 +10392,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
   final TextEditingController _search = TextEditingController();
   final TextEditingController _globalTagSearch = TextEditingController();
   final TextEditingController _extraPositive = TextEditingController();
+  final TextEditingController _customScene = TextEditingController();
   final TextEditingController _sharedPoseExtra = TextEditingController();
   final TextEditingController _reversePrompt = TextEditingController();
   _ReversePromptAnalysis _reversePromptAnalysis =
@@ -14379,6 +14440,15 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
               ))
           .toList();
 
+  List<_GeneratedOutputTag> _customSceneOutputTags() =>
+      _extraTags(_customScene.text)
+          .map((value) => _GeneratedOutputTag(
+                zh: '自訂場景：${_positiveChineseTag(value)}',
+                en: _positiveEnglishTag(value),
+                customSceneValue: value,
+              ))
+          .toList();
+
   bool _usesCanonicalOutfit(int personIndex) =>
       personIndex >= 0 &&
       personIndex < _personSlots.length &&
@@ -15225,6 +15295,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
     _search.dispose();
     _globalTagSearch.dispose();
     _extraPositive.dispose();
+    _customScene.dispose();
     _sharedPoseExtra.dispose();
     _reversePrompt.dispose();
     _negative.dispose();
@@ -16040,6 +16111,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
       _clipSkip = '${data['clipSkip'] ?? '2'}';
       _showAdult = data['showAdult'] == true;
       _extraPositive.text = '${data['extraPositive'] ?? ''}';
+      _customScene.text = '${data['customScene'] ?? ''}';
       _sharedPoseExtra.text = '${data['sharedPoseExtra'] ?? ''}';
       _unregisteredPositiveTags.clear();
       if (_unregisteredPositiveTagInboxEnabled) {
@@ -16147,6 +16219,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
         'clipSkip': _clipSkip,
         'showAdult': _showAdult,
         'extraPositive': _extraPositive.text,
+        'customScene': _customScene.text,
         'sharedPoseExtra': _sharedPoseExtra.text,
         if (_unregisteredPositiveTagInboxEnabled)
           'unregisteredPositiveTags': _isCompactMobileViewport
@@ -16216,6 +16289,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
     _unregisteredPositiveTags.clear();
     _customNegativeTranslations.clear();
     _extraPositive.clear();
+    _customScene.clear();
     _sharedPoseExtra.clear();
     _reversePrompt.clear();
     _reversePromptResultSource = '';
@@ -16957,6 +17031,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
     }
     result.addAll(_selectedTags.map(
         (tag) => _GeneratedOutputTag(zh: tag.zh, en: tag.en, tagId: tag.id)));
+    result.addAll(_customSceneOutputTags());
     result.addAll(_sharedPoseExtraOutputTags());
     return _deduplicateGeneratedOutputTags(result);
   }
@@ -16972,6 +17047,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
         tag.personClothingExtraValue ?? '',
         tag.personPoseExtraValue ?? '',
         tag.originalOutfitVariantValue ?? '',
+        tag.customSceneValue ?? '',
         tag.sharedPoseExtraValue ?? '',
         tag.extraPositiveValue ?? '',
         tag.prepromptValue ?? '',
@@ -17001,6 +17077,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
             previous.personPoseExtraValue ?? tag.personPoseExtraValue,
         originalOutfitVariantValue: previous.originalOutfitVariantValue ??
             tag.originalOutfitVariantValue,
+        customSceneValue: previous.customSceneValue ?? tag.customSceneValue,
         sharedPoseExtraValue:
             previous.sharedPoseExtraValue ?? tag.sharedPoseExtraValue,
         extraPositiveValue:
@@ -17039,6 +17116,12 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
       if (outputTag.combinationId != null && outputTag.personIndex != null) {
         _personCombinationIds[outputTag.personIndex!]
             ?.remove(outputTag.combinationId);
+      } else if (outputTag.customSceneValue != null) {
+        final values = _extraTags(_customScene.text);
+        final target = _cleanTag(outputTag.customSceneValue!).toLowerCase();
+        values.removeWhere((value) => _cleanTag(value).toLowerCase() == target);
+        _customScene.text = values.join(', ');
+        _collectUnknownExtraPositiveTags();
       } else if (outputTag.extraPositiveValue != null) {
         final values = _extraTags(_extraPositive.text);
         final target = _cleanTag(outputTag.extraPositiveValue!).toLowerCase();
@@ -17248,6 +17331,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
     }
     final candidates = <String>[
       ..._extraTags(_extraPositive.text),
+      ..._extraTags(_customScene.text),
       ..._personSlots.expand(
         (slot) => [
           ..._poseExtraPrompts(slot.featureExtraPositive),
@@ -17658,6 +17742,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
       ..._selectedTags
           .where((tag) => _isSceneVisualPromptGroup(tag.group))
           .map((tag) => tag.en),
+      ..._customSceneOutputTags().map((tag) => tag.en),
       for (final slot in _personSlots) _singlePersonToken(slot),
     ];
     for (var index = 0; index < _personSlots.length; index++) {
@@ -17695,6 +17780,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
                 !_isSharedActionGroup(tag.group) &&
                 !_activeAdultPosePackageTagIds.contains(tag.id))
             .map((tag) => tag.en),
+        ..._customSceneOutputTags().map((tag) => tag.en),
         ..._extraTags(_extraPositive.text).map(_positiveEnglishTag),
         ..._extraTags(_preprompt.text),
       ].map(_moderationSafePromptTag).where((tag) => tag.isNotEmpty).toList();
@@ -17963,6 +18049,10 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
             en: tag.en,
             tagId: tag.id,
           )),
+      used: used,
+    ).map((tag) => tag.zh));
+    tokens.addAll(_deduplicatePromptOutputTags(
+      _customSceneOutputTags(),
       used: used,
     ).map((tag) => tag.zh));
     if (_extraPositive.text.trim().isNotEmpty) {
@@ -21001,6 +21091,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
       _activeGroup = '全部';
       _search.clear();
       _extraPositive.clear();
+      _customScene.clear();
       _sharedPoseExtra.clear();
       _animationBeats
         ..clear()
@@ -21075,6 +21166,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
             '畫面',
           });
           _selectedIds.removeWhere(removable.contains);
+          _customScene.clear();
           _search.clear();
           _activeGroup = '全部';
           break;
@@ -21497,6 +21589,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
       _clipSkip = '${data['clipSkip'] ?? _clipSkip}';
       _showAdult = data['showAdult'] == true;
       _extraPositive.text = '${data['extraPositive'] ?? ''}';
+      _customScene.text = '${data['customScene'] ?? ''}';
       _collectUnknownExtraPositiveTags();
       _reversePrompt.text = '${data['reversePrompt'] ?? ''}';
       _reversePromptResultSource = '${data['reversePromptResultSource'] ?? ''}';
@@ -25917,6 +26010,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
     if (const {
       'breast grinding',
       'paizuri',
+      'assisted paizuri',
       'autopaizuri',
       'cooperative paizuri',
       'handsfree paizuri',
@@ -33378,11 +33472,12 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
       () => _stepCard(
           0,
           '場景與畫面',
-          _selectedTags
-              .where((tag) => _isSceneVisualPromptGroup(tag.group))
-              .map((tag) => tag.zh)
-              .join('、')
-              .ifEmpty('尚未選擇'),
+          [
+            ..._selectedTags
+                .where((tag) => _isSceneVisualPromptGroup(tag.group))
+                .map((tag) => tag.zh),
+            ..._customSceneOutputTags().map((tag) => tag.zh),
+          ].join('、').ifEmpty('尚未選擇'),
           Icons.landscape_outlined,
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -33395,6 +33490,17 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
                   icon: const Icon(Icons.shuffle),
                 ),
               ),
+              _manualInputField(
+                controller: _customScene,
+                labelText: '自訂場景提示詞',
+                hintText: '例如：a quiet library at sunset, floating dust',
+                helperText: '輸入英文，以逗號或換行分隔；會與已選場景一起輸出。',
+                prefixIcon: Icons.edit_location_alt_outlined,
+                minLines: 2,
+                maxLines: 4,
+                onChanged: _updateExtraPositive,
+              ),
+              const SizedBox(height: 12),
               _stepTagPicker(
                 [
                   ...sceneCategoryNames.values,
@@ -33697,7 +33803,8 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
   /// Final prompt and Chinese-memory ordering:
   /// scene/camera → identity → clothing → individual pose → shared pose.
   int _summaryOutputOrder(_GeneratedOutputTag output) {
-    if (_generatedOutputSourceTags(output)
+    if (output.customSceneValue != null ||
+        _generatedOutputSourceTags(output)
         .any((tag) => _isSceneVisualPromptGroup(tag.group))) {
       return 0;
     }
@@ -33746,7 +33853,8 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
     if (output.automatic) return '自動肢體校正';
     if (output.extraPositiveValue != null) return '額外正向標籤';
     if (output.prepromptValue != null) return 'Amanatsu 品質前綴';
-    if (sourceTags.any((tag) => _isSceneVisualPromptGroup(tag.group))) {
+    if (output.customSceneValue != null ||
+        sourceTags.any((tag) => _isSceneVisualPromptGroup(tag.group))) {
       return '場景與畫面';
     }
     return '其他標籤';

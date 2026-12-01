@@ -1518,6 +1518,17 @@ final List<CatalogTagData> expandedPromptTags = <CatalogTagData>[
     ],
   ),
   ..._expandedTags(
+    prefix: 'danbooru_adult_toy',
+    group: '情趣用品',
+    order: 5,
+    adult: true,
+    support: 'official',
+    rows: const [
+      ['胸部增大吸引器', 'breast enlargement pump'],
+      ['搔癢機', 'tickling machine'],
+    ],
+  ),
+  ..._expandedTags(
     prefix: 'other_sex_toy',
     group: '情趣用品',
     order: 5,
@@ -1769,6 +1780,26 @@ final List<CatalogTagData> expandedPromptTags = <CatalogTagData>[
       ['舔腳', 'licking foot'],
       ['足部崇拜', 'foot worship'],
       ['聞腳', 'smelling feet'],
+    ],
+  ),
+  ..._expandedTags(
+    prefix: 'danbooru_adult_action',
+    group: '性行為・摩擦',
+    order: 7,
+    adult: true,
+    support: 'official',
+    rows: const [
+      ['協助式胸部親密互動', 'assisted paizuri'],
+    ],
+  ),
+  ..._expandedTags(
+    prefix: 'danbooru_cover_action',
+    group: '身體動作',
+    order: 4,
+    adult: false,
+    support: 'official',
+    rows: const [
+      ['掀開被子', 'lifting covers'],
     ],
   ),
   ..._expandedTags(
