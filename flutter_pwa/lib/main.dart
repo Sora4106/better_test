@@ -8189,6 +8189,8 @@ List<TagItem> _seedTags() => [
       _tag('trait_hips', '身體特徵', '髖部', 'hips', 1),
       _tag('trait_wide_hips', '身體特徵', '寬髖', 'wide hips', 1),
       _tag('trait_hip_dips', '身體特徵', '髖凹', 'hip dips', 1),
+      _tag('trait_cameltoe', '身體特徵', '駱駝蹄（衣物凸顯輪廓）', 'cameltoe', 1,
+          adult: true),
       _tag('trait_long_legs', '身體特徵', '長腿', 'long legs', 1),
       _tag('trait_slim_legs', '身體特徵', '纖細雙腿', 'slim legs', 1),
       _tag('trait_thighs', '身體特徵', '大腿', 'thighs', 1),
@@ -20586,6 +20588,64 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
     _persist();
   }
 
+  void _ensureReversePersonSlot(int index, _ReversePromptAnalysis analysis) {
+    while (_personSlots.length <= index && _personSlots.length < 10) {
+      final next = _personSlots.length;
+      final gender = next < analysis.people.length
+          ? _reversePersonGender(analysis.people[next])
+          : null;
+      _personSlots.add(PersonSlot(
+        gender: gender ??
+            (next < analysis.declaredPersonGenders.length
+                ? analysis.declaredPersonGenders[next]
+                : '女性'),
+      ));
+    }
+    _peopleCount = _personSlots.length;
+  }
+
+  Future<void> _applyReverseSingleTag(
+      TagItem tag, int? personIndex, _ReversePromptAnalysis analysis) async {
+    final targetIndex = personIndex != null && !_isGlobalPromptGroup(tag.group)
+        ? personIndex
+        : null;
+    if (targetIndex != null) {
+      if (targetIndex >= 10) return;
+      setState(() {
+        _ensureReversePersonSlot(targetIndex, analysis);
+        _personSlots[targetIndex].detailed = true;
+        _persist();
+      });
+    }
+    final ids = targetIndex == null ? _selectedIds : _personTagIds(targetIndex);
+    if (!ids.contains(tag.id)) await _toggle(tag, personIndex: targetIndex);
+  }
+
+  void _applyReverseSingleUnmatched(
+      String token, int? personIndex, _ReversePromptAnalysis analysis) {
+    if (personIndex != null && personIndex >= 10) return;
+    setState(() {
+      if (personIndex == null) {
+        final values = _extraTags(_extraPositive.text);
+        if (!values.map(_reverseExtraKey).contains(_reverseExtraKey(token))) {
+          values.add(token);
+          _extraPositive.text = values.join(', ');
+        }
+      } else {
+        _ensureReversePersonSlot(personIndex, analysis);
+        final slot = _personSlots[personIndex];
+        slot.detailed = true;
+        final values = _poseExtraPrompts(slot.poseExtraPositive);
+        if (!values.map(_reverseExtraKey).contains(_reverseExtraKey(token))) {
+          values.add(token);
+          slot.poseExtraPositive = values.join('; ');
+        }
+      }
+      _collectUnknownExtraPositiveTags();
+      _persist();
+    });
+  }
+
   void _clearReversePromptAnalysisResult() {
     _reversePromptDebounce?.cancel();
     setState(() {
@@ -20804,6 +20864,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
     Widget resultChip({
       required String entryKey,
       required String label,
+      required VoidCallback onApply,
       Widget? avatar,
       String? tooltip,
       Color? backgroundColor,
@@ -20816,7 +20877,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
               visualDensity: VisualDensity.compact,
               backgroundColor: backgroundColor,
               side: side,
-              onPressed: () => _dismissReversePromptAnalysisEntry(entryKey),
+              onPressed: onApply,
               onDeleted: () => _dismissReversePromptAnalysisEntry(entryKey),
             )
           : Chip(
@@ -20841,6 +20902,25 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
             entryKey: _reverseCharacterEntryKey(character, personIndex),
             avatar: const Icon(Icons.person_outline, size: 16),
             label: '角色：${character.characterZh} · ${character.characterEn}',
+            onApply: () {
+              if (personIndex >= 10) return;
+              setState(() {
+                _ensureReversePersonSlot(personIndex, analysis);
+                if (_characterForNew(_personSlots[personIndex])?.id !=
+                    character.id) {
+                  _applyReversePersonAnalysis(
+                    personIndex,
+                    _ReversePersonAnalysis(
+                      tokens: const [],
+                      matchedTags: const [],
+                      unmatchedTokens: const [],
+                      detectedCharacter: character,
+                    ),
+                  );
+                }
+                _persist();
+              });
+            },
           ));
         } else {
           final animeTag = _visibleReverseAnimeTag(section, personIndex);
@@ -20849,6 +20929,22 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
               entryKey: _reverseAnimeEntryKey(animeTag, personIndex),
               avatar: const Icon(Icons.movie_outlined, size: 16),
               label: '作品：$animeTag',
+              onApply: () {
+                if (personIndex >= 10) return;
+                setState(() {
+                  _ensureReversePersonSlot(personIndex, analysis);
+                  _applyReversePersonAnalysis(
+                    personIndex,
+                    _ReversePersonAnalysis(
+                      tokens: const [],
+                      matchedTags: const [],
+                      unmatchedTokens: const [],
+                      detectedAnimeTag: animeTag,
+                    ),
+                  );
+                  _persist();
+                });
+              },
             ));
           }
         }
@@ -20861,6 +20957,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
           entryKey: _reverseTagEntryKey(tag, personIndex: personIndex),
           label: '${tag.zh.isEmpty ? tag.en : tag.zh} · ${tag.en}',
           tooltip: tag.en,
+          onApply: () => _applyReverseSingleTag(tag, personIndex, analysis),
         ),
       ));
       return chips;
@@ -20918,6 +21015,8 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
                           personIndex: personIndex,
                         ),
                         label: token,
+                        onApply: () => _applyReverseSingleUnmatched(
+                            token, personIndex, analysis),
                         side: BorderSide(
                             color: tone.error.withValues(alpha: .65)),
                         backgroundColor:
@@ -20959,7 +21058,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
               const SizedBox(width: 7),
               Expanded(
                 child: Text(
-                  committed ? '反向分析結果（可點選移除）' : '反推預覽（尚未套用）',
+                  committed ? '反向分析結果' : '反推預覽（尚未套用）',
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
               ),
@@ -20977,7 +21076,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
           if (committed) ...[
             const SizedBox(height: 4),
             Text(
-              '輸入欄已清空；點選標籤或 X 可排除單一項目，再套用保留的標籤。',
+              '點選標籤可加入對應項目；點 X 可清除分析結果中的該項，不會取消已加入的選擇。',
               style: TextStyle(fontSize: 12, color: tone.onSurfaceVariant),
             ),
           ],
@@ -20988,6 +21087,12 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
               avatar: const Icon(Icons.groups_outlined, size: 16),
               label:
                   '人物數量：$peopleCount${analysis.gender == null ? '' : '（${analysis.gender}）'}',
+              onApply: () {
+                setState(() {
+                  _ensureReversePersonSlot(peopleCount.clamp(1, 10) - 1, analysis);
+                  _persist();
+                });
+              },
             ),
           const SizedBox(height: 8),
           Text(
