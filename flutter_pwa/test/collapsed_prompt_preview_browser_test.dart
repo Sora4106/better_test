@@ -52,12 +52,16 @@ void main() {
     js.context.callMethod('eval', [
       "Object.defineProperty(navigator, 'clipboard', {configurable:true, value:null}); document.execCommand = function() { window.__bwCopied = document.activeElement.value; return true; };"
     ]);
-    tester.widget<FilledButton>(find.byKey(
-        const ValueKey('top-navigation-copy-positive'))).onPressed!();
+    tester.widget<IconButton>(find.byKey(
+        const ValueKey('bottom-copy-positive'))).onPressed!();
     await tester.pump();
     expect(js.context['__bwCopied'], contains('bedroom'));
     expect(js.context['__bwCopied'], contains('shirt'));
     expect(field, findsNothing);
+    tester.widget<IconButton>(find.byKey(
+        const ValueKey('bottom-copy-negative'))).onPressed!();
+    await tester.pump();
+    expect(js.context['__bwCopied'], contains('lowres'));
     await openEnglishPreview(tester);
     expect(field, findsOneWidget);
     final text = tester.widget<TextField>(field).controller!.text;

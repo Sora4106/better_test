@@ -31886,25 +31886,10 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
           child: const Icon(Icons.vertical_align_bottom, size: 21),
         )),
       ));
-      Widget copyButton(bool positive) => Expanded(child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 3),
-        child: FilledButton.tonalIcon(
-          key: ValueKey('${pinned ? 'top' : 'home'}-navigation-copy-${positive ? 'positive' : 'negative'}'),
-          style: FilledButton.styleFrom(minimumSize: Size(0, pinned ? 38 : 48),
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
-          onPressed: () => positive ? _copy(_positiveText, '正向英文標籤', showFeedback: true)
-              : _copy(_negativeText, '負面英文標籤', showFeedback: true),
-          icon: const Icon(Icons.copy_outlined, size: 17),
-          label: Text(positive ? '正' : '負', style: const TextStyle(fontWeight: FontWeight.w800)),
-        ),
-      ));
       return Column(mainAxisSize: MainAxisSize.min, children: [
         Row(children: [for (var i = 0; i < 4; i++) stepButton(i)]),
         const SizedBox(height: 5),
         Row(children: [for (var i = 4; i < 7; i++) stepButton(i), promptButton()]),
-        const SizedBox(height: 5),
-        Row(children: [copyButton(true), copyButton(false)]),
       ]);
     });
   }
@@ -32903,7 +32888,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
           child: const Row(children: [
             Icon(Icons.visibility_off_outlined, size: 18),
             SizedBox(width: 8),
-            Expanded(child: Text('負面提示內容已隱藏；仍可在下方調整，並使用上方「負」按鈕複製英文內容。')),
+            Expanded(child: Text('負面提示內容已隱藏；仍可在下方調整，並使用畫面底部「負」按鈕複製英文內容。')),
           ])),
       const SizedBox(height: 12),
       _negativeTagPicker(),
@@ -33725,7 +33710,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
             const Row(children: [
               Icon(Icons.visibility_off_outlined, size: 18),
               SizedBox(width: 8),
-              Expanded(child: Text('負面提示內容已隱藏；仍可選擇標籤並使用上方「負」按鈕複製。')),
+              Expanded(child: Text('負面提示內容已隱藏；仍可選擇標籤並使用畫面底部「負」按鈕複製。')),
             ]),
             const SizedBox(height: 10),
             _negativeTagPicker(),
@@ -34382,11 +34367,48 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
                 child: SizedBox(
                   height: 52,
                   child: Center(
-                    child: IconButton(
-                      key: const ValueKey('navigation-home'),
-                      tooltip: '返回製作類型',
-                      onPressed: _returnToWorkspaceChoice,
-                      icon: const Icon(Icons.home_outlined),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (isImageWorkspace) ...[
+                          IconButton.filledTonal(
+                            key: const ValueKey('bottom-copy-positive'),
+                            tooltip: '複製正向英文提示詞',
+                            style: IconButton.styleFrom(
+                              shape: const CircleBorder(),
+                              fixedSize: const Size(42, 42),
+                            ),
+                            onPressed: () => _copy(
+                                _positiveText, '正向英文標籤',
+                                showFeedback: true),
+                            icon: const Text('正',
+                                style: TextStyle(fontWeight: FontWeight.w800)),
+                          ),
+                          const SizedBox(width: 10),
+                        ],
+                        IconButton(
+                          key: const ValueKey('navigation-home'),
+                          tooltip: '返回製作類型',
+                          onPressed: _returnToWorkspaceChoice,
+                          icon: const Icon(Icons.home_outlined),
+                        ),
+                        if (isImageWorkspace) ...[
+                          const SizedBox(width: 10),
+                          IconButton.filledTonal(
+                            key: const ValueKey('bottom-copy-negative'),
+                            tooltip: '複製負面英文提示詞',
+                            style: IconButton.styleFrom(
+                              shape: const CircleBorder(),
+                              fixedSize: const Size(42, 42),
+                            ),
+                            onPressed: () => _copy(
+                                _negativeText, '負面英文標籤',
+                                showFeedback: true),
+                            icon: const Text('負',
+                                style: TextStyle(fontWeight: FontWeight.w800)),
+                          ),
+                        ],
+                      ],
                     ),
                   ),
                 ),
