@@ -677,6 +677,10 @@ bool _isGlobalPromptGroup(String group) =>
     _isSharedActionGroup(group) ||
     const {'品質', '其他'}.contains(group);
 
+bool _isGlobalPromptTag(TagItem tag) =>
+    !tag.id.startsWith('catalog_intimate_one_hand_') &&
+    _isGlobalPromptGroup(tag.group);
+
 String _catalogPickerGroup(CatalogTagData data) {
   if (data.group == _animalTraitGroup &&
       RegExp(r'\bwings?\b', caseSensitive: false).hasMatch(data.en)) {
@@ -20107,7 +20111,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
       analysis.detectedCharacter != null ||
       analysis.detectedAnimeTag != null ||
       analysis.unmatchedTokens.isNotEmpty ||
-      analysis.matchedTags.any((tag) => !_isGlobalPromptGroup(tag.group));
+      analysis.matchedTags.any((tag) => !_isGlobalPromptTag(tag));
 
   List<_ReverseBracketGroup> _reverseBracketGroups(String value) {
     final roots = <_ReverseBracketGroup>[];
@@ -20371,7 +20375,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
     people = people.map((person) {
       final localTags = <TagItem>[];
       for (final tag in person.matchedTags) {
-        if (_isGlobalPromptGroup(tag.group)) {
+        if (_isGlobalPromptTag(tag)) {
           sharedTags.add(tag);
         } else {
           localTags.add(tag);
@@ -20606,7 +20610,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
 
   Future<void> _applyReverseSingleTag(
       TagItem tag, int? personIndex, _ReversePromptAnalysis analysis) async {
-    final targetIndex = personIndex != null && !_isGlobalPromptGroup(tag.group)
+    final targetIndex = personIndex != null && !_isGlobalPromptTag(tag)
         ? personIndex
         : null;
     if (targetIndex != null) {
@@ -20717,7 +20721,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
     }
 
     for (final tag in analysis.matchedTags.toSet()) {
-      final isGlobal = _isGlobalPromptGroup(tag.group);
+      final isGlobal = _isGlobalPromptTag(tag);
       _applyReverseTagToTarget(
         tag,
         isGlobal ? _selectedIds : personIds,
@@ -33048,7 +33052,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
   }
 
   int? _globalSearchTargetPersonIndex(TagItem tag, int targetPersonIndex) {
-    if (_isGlobalPromptGroup(tag.group)) return null;
+    if (_isGlobalPromptTag(tag)) return null;
     if (_personSlots.isEmpty) return null;
     return targetPersonIndex.clamp(0, max(0, _personSlots.length - 1)).toInt();
   }

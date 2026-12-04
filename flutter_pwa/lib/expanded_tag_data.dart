@@ -425,6 +425,19 @@ const expandedTagPickerSections = <String, List<String>>{
 
 final List<CatalogTagData> expandedPromptTags = <CatalogTagData>[
   ...singlePersonPoseTags,
+  ..._expandedTags(
+    prefix: 'pose_three_point_support',
+    group: '單人・跪蹲姿勢',
+    order: 4,
+    adult: false,
+    support: 'description',
+    rows: const [
+      [
+        '雙膝跪地、單手撐地（三肢著地）',
+        'kneeling on both knees with one hand supporting the body on the ground'
+      ],
+    ],
+  ),
   ...curatedPoseExtensionTags,
   ...fingerGestureTags,
   ..._expandedTags(
@@ -1959,6 +1972,19 @@ final List<CatalogTagData> expandedPromptTags = <CatalogTagData>[
         '聞著手持物件陰蒂刺激',
         'female masturbation, clitoris stimulation, object held in hand near nose, smelling object held in hand'
       ],
+    ],
+  ),
+  ..._expandedTags(
+    prefix: 'intimate_one_hand',
+    group: '性行為・自慰',
+    order: 7,
+    adult: true,
+    support: 'description',
+    rows: const [
+      ['單手撫摸自己的陰部', 'touching own vulva with one hand'],
+      ['單手撫摸自己的陰蒂', 'touching own clitoris with one hand'],
+      ['單手摩擦自己的陰蒂', 'rubbing own clitoris with one hand'],
+      ['單手隔著內褲撫摸自己的陰部', 'touching own vulva through underwear with one hand'],
     ],
   ),
   ..._expandedTags(
