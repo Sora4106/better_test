@@ -198,8 +198,9 @@ class OutfitReferencePresetData {
   /// associated weapon or equipment.
   final List<String> equipmentTagIds;
 
-  /// Model-facing character tags that are allowed to use this preset. Empty
-  /// means the outfit is general-purpose and remains available to all people.
+  /// Source character tags used for attribution and deciding whether to apply
+  /// the original character's optional appearance. Every person may use the
+  /// outfit itself; an empty list means it has no specific source character.
   final List<String> ownerCharacterTags;
 
   /// A short Chinese name used when explaining a character-specific preset.

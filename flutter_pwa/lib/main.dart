@@ -15766,11 +15766,12 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
   /// Replaces the Elemental Master traits that older builds stored as ordinary
   /// Aisha feature chips with the class-scoped phrase blocks introduced later.
   /// This only runs when that exact canonical outfit is already selected.
-  bool _migrateOutfitReferenceContextPhrases(Set<String> ids) {
+  bool _migrateOutfitReferenceContextPhrases(Set<String> ids, int personIndex) {
     var changed = false;
     for (final preset in outfitReferencePresets) {
       if (preset.contextPhrases.isEmpty || !preset.usesUnifiedPhrase) continue;
       if (!_unifiedOutfitPhraseTagIds(preset).any(ids.contains)) continue;
+      if (!_isOutfitReferenceOwner(preset, personIndex)) continue;
 
       for (final phrase in preset.contextPhrases) {
         changed = ids.add(_outfitReferenceContextPhraseTagId(preset, phrase)) ||
@@ -16017,13 +16018,14 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
       restoredDuplicatesMigrated =
           _migrateLegacyLowerBodyColorIds(_selectedIds) ||
               restoredDuplicatesMigrated;
-      for (final ids in _personSelectedIds.values) {
+      for (final entry in _personSelectedIds.entries) {
+        final ids = entry.value;
         _migrateConsolidatedWearTagIds(ids);
         _migrateClothingTaxonomyTagIds(ids);
         restoredDuplicatesMigrated =
             _migrateLegacyLowerBodyColorIds(ids) || restoredDuplicatesMigrated;
         restoredDuplicatesMigrated =
-            _migrateOutfitReferenceContextPhrases(ids) ||
+            _migrateOutfitReferenceContextPhrases(ids, entry.key) ||
                 restoredDuplicatesMigrated;
       }
       for (final combination in _combinations) {
@@ -23593,13 +23595,33 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
     return resolution;
   }
 
-  PromptCombination _outfitReferenceCombination(
-      OutfitReferencePresetData preset) {
+  Set<String> _outfitReferenceFeatureIds(OutfitReferencePresetData preset) =>
+      preset.featureTags
+          .map((value) => _outfitReferenceExactTag(_allTags, value)?.id)
+          .whereType<String>()
+          .toSet();
+
+  List<TagItem> _outfitReferenceTagsForPerson(
+      OutfitReferencePresetData preset, int personIndex) {
     final resolved = _resolveOutfitReference(preset);
+    if (_isOutfitReferenceOwner(preset, personIndex)) return resolved.tags;
+    final otherCharacterIds = <String>{
+      ..._outfitReferenceFeatureIds(preset),
+      ..._outfitReferenceContextTags(preset).map((tag) => tag.id),
+    };
+    return resolved.tags
+        .where((tag) => !otherCharacterIds.contains(tag.id))
+        .toList();
+  }
+
+  PromptCombination _outfitReferenceCombination(
+      OutfitReferencePresetData preset, int personIndex) {
     return PromptCombination(
       id: preset.combinationId,
       name: preset.name,
-      tagIds: resolved.tags.map((tag) => tag.id).toList(),
+      tagIds: _outfitReferenceTagsForPerson(preset, personIndex)
+          .map((tag) => tag.id)
+          .toList(),
       extraPositive: '',
       kind: 'clothing',
     );
@@ -23612,7 +23634,8 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
     if (resolution.missing.isNotEmpty) {
       return;
     }
-    await _applyCombination(_outfitReferenceCombination(preset), personIndex);
+    await _applyCombination(
+        _outfitReferenceCombination(preset, personIndex), personIndex);
     if (!mounted) return;
     // Piece-based outfits use ordinary garment colour tags. Reapply any saved
     // preset mapping after the original tags have been restored by the kit.
@@ -23673,8 +23696,12 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
     final resolution = _resolveOutfitReference(preset);
     final selectedIds = _personTagIds(personIndex);
     final removedBases = <TagItem>[];
+    final protectedFeatureIds = _isOutfitReferenceOwner(preset, personIndex)
+        ? const <String>{}
+        : _outfitReferenceFeatureIds(preset);
 
     for (final tag in resolution.tags) {
+      if (protectedFeatureIds.contains(tag.id)) continue;
       if (selectedIds.remove(tag.id) && _isClothingBaseTag(tag)) {
         removedBases.add(tag);
       }
@@ -23706,7 +23733,9 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
       OutfitReferencePresetData preset, int personIndex) async {
     if (!_isOutfitReferenceAvailableForPerson(preset, personIndex)) return;
     final resolution = _resolveOutfitReference(preset);
-    final previewSource = <TagItem>[...resolution.tags];
+    final previewSource = <TagItem>[
+      ..._outfitReferenceTagsForPerson(preset, personIndex),
+    ];
     if (preset.usesUnifiedPhrase) {
       TagItem? selectedPhrase;
       for (final tagId in _unifiedOutfitPhraseTagIds(preset)) {
@@ -29798,6 +29827,12 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
   bool _isOutfitReferenceAvailableForPerson(
     OutfitReferencePresetData preset,
     int personIndex,
+  ) =>
+      personIndex >= 0 && personIndex < _personSlots.length;
+
+  bool _isOutfitReferenceOwner(
+    OutfitReferencePresetData preset,
+    int personIndex,
   ) {
     final ownerTags = preset.requiredCharacterTags;
     if (ownerTags.isEmpty) return true;
@@ -29814,19 +29849,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
     int personIndex,
     Iterable<OutfitReferencePresetData> available,
   ) {
-    if (personIndex < 0 || personIndex >= _personSlots.length) {
-      return '通用套裝可直接使用。';
-    }
-    final character = _characterForNew(_personSlots[personIndex]);
-    if (character == null) {
-      return '先選擇角色後，才會顯示該角色的專屬服裝套件。';
-    }
-    final personalCount =
-        available.where((preset) => preset.isCharacterSpecific).length;
-    if (personalCount == 0) {
-      return '「${character.characterZh}」目前沒有專屬套裝；通用套裝仍可使用。';
-    }
-    return '已顯示「${character.characterZh}」的 $personalCount 套專屬服裝；通用套裝仍可使用。';
+    return '所有角色服裝與通用套裝皆可套用到人物 ${personIndex + 1}；跨角色套用時保留目前的角色外觀。';
   }
 
   Widget _canonicalOutfitAdjustmentPanel(int personIndex) {
@@ -30080,6 +30103,11 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
                               '職業設定與頭部特徵',
                               style: TextStyle(fontWeight: FontWeight.w800),
                             ),
+                            if (!_isOutfitReferenceOwner(preset, personIndex))
+                              const Text(
+                                '來源角色的身分與頭部特徵不會自動套用；可自行勾選需要的項目。',
+                                style: TextStyle(fontSize: 12),
+                              ),
                             const SizedBox(height: 6),
                             Wrap(
                               spacing: 8,
@@ -33187,6 +33215,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
           preset.description,
           preset.palette,
           preset.requiredCharacterLabel,
+          ...preset.requiredCharacterTags.map((tag) => tag.replaceAll('_', ' ')),
           preset.unifiedPhraseEn ?? '',
           preset.mainStyle ?? '',
           preset.subStyle ?? '',
