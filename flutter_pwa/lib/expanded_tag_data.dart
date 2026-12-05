@@ -1183,6 +1183,15 @@ final List<CatalogTagData> expandedPromptTags = <CatalogTagData>[
     adult: false,
     support: 'official',
   ),
+  const CatalogTagData(
+    id: 'two_person_lap_pillow',
+    group: _twoPersonTouchGroup,
+    zh: '膝枕（頭枕在對方大腿）',
+    en: "head resting on another person's lap",
+    order: 4,
+    adult: false,
+    support: 'description',
+  ),
   ..._expandedTags(
     prefix: 'two_person_grasp',
     group: _twoPersonTouchGroup,

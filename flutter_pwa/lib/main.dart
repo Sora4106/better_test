@@ -10158,6 +10158,14 @@ List<TagItem> _seedTags() => [
       _tag('camera_rear_view', '畫面', '背面視角', 'rear view', 10),
       _tag('camera_three_quarter', '畫面', '三分之四視角', 'three-quarter view', 10),
       _tag('camera_over_shoulder', '畫面', '越肩視角', 'over-the-shoulder view', 10),
+      const TagItem(
+        id: 'camera_lap_pillow_pov_upward',
+        group: _cameraFramingGroup,
+        zh: '膝枕第一人稱仰視對方臉與胸前',
+        en: "first-person view from a person resting their head on another person's lap, looking upward at the seated person's face and chest",
+        order: 10,
+        support: 'description',
+      ),
       // A bundled natural-language instruction for a horizontal view from a
       // bed's long side. Eye level avoids turning this into a feet-forward
       // low-angle composition.

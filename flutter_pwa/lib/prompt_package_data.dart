@@ -752,6 +752,15 @@ const felineInteractionPackages = <PromptPackageData>[
 /// to one character. The Chinese titles use A/B only to make each role clear.
 const twoPersonInteractionPackages = <PromptPackageData>[
   PromptPackageData(
+    id: 'two_person_lap_pillow',
+    name: '膝枕・A 躺在 B 腿上',
+    description: 'A 躺下並把頭枕在坐著的 B 的大腿上；B 低頭看著 A。',
+    category: '膝枕／依偎',
+    naturalPrompt:
+        "two people, one person seated, another person lying with their head resting on the seated person's lap, the seated person looking down at them",
+    naturalPromptZh: '雙人互動：人物 A 躺著，頭枕在坐著的 B 的大腿上；人物 B 低頭看著 A。',
+  ),
+  PromptPackageData(
     id: 'two_person_crouching_headpat',
     name: 'A 蹲姿・B 摸頭歪頭',
     description: 'A 蹲姿抬頭；B 靠近輕摸 A 的頭頂並微微歪頭。A 可自行搭配貓獸人特徵。',
