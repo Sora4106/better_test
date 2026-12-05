@@ -438,6 +438,19 @@ final List<CatalogTagData> expandedPromptTags = <CatalogTagData>[
       ],
     ],
   ),
+  ..._expandedTags(
+    prefix: 'adult_anus_visibility_pose',
+    group: _buttPoseLensGroup,
+    order: 4,
+    adult: true,
+    support: 'description',
+    rows: const [
+      ['四足跪姿・背面肛門可見', 'on all fours with anus visible from behind'],
+      ['俯身站姿・背面肛門可見', 'bent over with anus visible from behind'],
+      ['側躺・背面肛門可見', 'lying on side with anus visible from behind'],
+      ['仰躺抬腿・肛門可見', 'lying on back with legs raised and anus visible'],
+    ],
+  ),
   ...curatedPoseExtensionTags,
   ...fingerGestureTags,
   ..._expandedTags(

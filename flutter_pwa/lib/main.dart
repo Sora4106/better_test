@@ -8195,6 +8195,8 @@ List<TagItem> _seedTags() => [
       _tag('trait_hip_dips', '身體特徵', '髖凹', 'hip dips', 1),
       _tag('trait_cameltoe', '身體特徵', '駱駝蹄（衣物凸顯輪廓）', 'cameltoe', 1,
           adult: true),
+      _tag('trait_anus_visible', '身體特徵', '肛門可見（成年角色）', 'anus', 1,
+          adult: true),
       _tag('trait_long_legs', '身體特徵', '長腿', 'long legs', 1),
       _tag('trait_slim_legs', '身體特徵', '纖細雙腿', 'slim legs', 1),
       _tag('trait_thighs', '身體特徵', '大腿', 'thighs', 1),
