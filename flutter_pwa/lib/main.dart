@@ -8279,6 +8279,15 @@ List<TagItem> _seedTags() => [
           conflictGroup: 'hair_style'),
       _tag('hair_twintails', '髮型', '雙馬尾', 'twintails', 1,
           conflictGroup: 'hair_style'),
+      const TagItem(
+        id: 'hair_high_long_twintails',
+        group: '髮型',
+        zh: '高雙長馬尾（長髮高雙馬尾）',
+        en: 'long hair, high twintails',
+        order: 1,
+        conflictGroup: 'hair_style',
+        support: 'description',
+      ),
       _tag('hair_short_twintails', '髮型', '短雙馬尾', 'bob-length twintails', 1,
           conflictGroup: 'hair_style'),
       _tag('hair_low_twintails', '髮型', '低雙馬尾', 'low twintails', 1,
@@ -9363,6 +9372,15 @@ List<TagItem> _seedTags() => [
           conflictGroup: 'object_interaction_mode'),
       _tag('action_holding_staff', '動作', '手持已選武器', 'holding selected weapon', 4,
           conflictGroup: _weaponPresentationModeConflictGroup),
+      const TagItem(
+        id: 'action_both_hands_holding_weapon',
+        group: '動作',
+        zh: '雙手持已選武器',
+        en: 'holding selected weapon with both hands',
+        order: 4,
+        conflictGroup: _weaponPresentationModeConflictGroup,
+        support: 'description',
+      ),
       _tag('action_floating_staff', '動作', '已選武器漂浮', 'selected weapon floating',
           4,
           conflictGroup: _weaponPresentationModeConflictGroup),
@@ -9414,6 +9432,18 @@ List<TagItem> _seedTags() => [
       _tag('object_bow', '物件', '弓', 'bow', 4),
       _tag('object_arrow', '物件', '箭', 'arrow', 4),
       _tag('object_sword', '物件', '劍', 'sword', 4),
+      const TagItem(
+        id: 'object_kurumi_musket',
+        group: '物件',
+        zh: '時崎狂三・刻刻帝風格燧發長槍',
+        en: 'kurumi-style ornate flintlock musket',
+        order: 4,
+        support: 'description',
+      ),
+      const TagItem(
+        id: 'object_musket', group: '物件', zh: '古典火槍・長槍',
+        en: 'musket', order: 4, support: 'official',
+      ),
       _tag('object_staff', '物件', '法杖', 'staff', 4),
       _tag('object_magic_wand', '物件', '魔法棒', 'magic wand', 4),
       _tag('object_shield', '物件', '盾牌', 'shield', 4),
@@ -11782,6 +11812,8 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
       'object_bow',
       'object_arrow',
       'object_sword',
+      'object_kurumi_musket',
+      'object_musket',
       'object_staff',
       'object_magic_wand',
       'object_shield',
@@ -14006,6 +14038,9 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
     final styles = selected
         .where((tag) => _isHairStyleTag(tag) && _hairLengthTag(tag.en) == null)
         .toList();
+    final styleEnglish = styles.expand((tag) => tag.id == 'hair_high_long_twintails'
+        ? const <String>['long hair', 'high twintails']
+        : <String>[tag.en]);
     if (colors.isEmpty ||
         (colors.length < 2 && lengths.isEmpty && styles.isEmpty)) {
       return const <_GeneratedOutputTag>[];
@@ -14026,11 +14061,11 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
             if (length != null) length.zh,
             ...styles.map((tag) => tag.zh),
           ].join('、'),
-          en: [
+          en: _uniqueEnglishTags([
             gradient.en,
             if (length != null) length.en,
-            ...styles.map((tag) => tag.en),
-          ].join(', '),
+            ...styleEnglish,
+          ]).join(', '),
           tagIds: related.map((tag) => tag.id).toList(),
           personIndex: personIndex,
         ),
@@ -14051,12 +14086,12 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
       english.add(_hairLengthTag(length.en)!);
       chinese.add(length.zh);
     }
-    english.addAll(styles.map((tag) => tag.en));
+    english.addAll(styleEnglish);
     chinese.addAll(styles.map((tag) => tag.zh));
     return [
       _GeneratedOutputTag(
         zh: chinese.join('、'),
-        en: english.join(', '),
+        en: _uniqueEnglishTags(english).join(', '),
         tagIds: singleColorRelated.map((tag) => tag.id).toList(),
         personIndex: personIndex,
       ),
@@ -14273,7 +14308,9 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
     final objects = selected
         .where((tag) => tag.group == '物件' && !_isEquipmentWeaponTag(tag))
         .toList();
-    final weapons = selected.where(_isEquipmentWeaponTag).toList();
+    final weapons = _hiddenClothingPromptParts(personIndex).contains('weapon')
+        ? <TagItem>[]
+        : selected.where(_isEquipmentWeaponTag).toList();
 
     final colorKey = _personSlots[personIndex].objectColorKey;
     final colorZh = _promptColorChinese[colorKey] ?? colorKey;
@@ -14317,6 +14354,8 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
           return 'holding $noun overhead';
         case 'action_holding_staff':
           return 'holding $noun';
+        case 'action_both_hands_holding_weapon':
+          return 'holding $noun with both hands';
         case 'action_floating_staff':
           return '$noun floating beside person';
         case 'action_holding_magic_wand':
@@ -14391,6 +14430,8 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
           return '高舉$noun';
         case 'action_holding_staff':
           return '手持$noun';
+        case 'action_both_hands_holding_weapon':
+          return '雙手持$noun';
         case 'action_floating_staff':
           return '$noun漂浮在身旁';
         case 'action_holding_magic_wand':
@@ -17685,6 +17726,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
       final selectedLength = _hairLengthTag(tag.en);
       if (selectedLength != null) return selectedLength;
     }
+    if (_personTagIds(index).contains('hair_high_long_twintails')) return 'long hair';
     if (slot.mode == '動漫角色') {
       final character = _characterForNew(slot);
       if (character != null) {
@@ -19761,6 +19803,15 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
       remainder = key
           .substring('holding '.length, key.length - ' overhead'.length)
           .trim();
+    } else if (key.startsWith('holding ') &&
+        key.endsWith(' with both hands')) {
+      remainder = key
+          .substring('holding '.length, key.length - ' with both hands'.length)
+          .trim();
+      final object = _tagByReverseLabel(remainder);
+      modeId = object != null && _isEquipmentWeaponTag(object)
+          ? 'action_both_hands_holding_weapon'
+          : 'action_both_hands_holding_object';
     } else {
       const modes = <String, String>{
         'hugging ': 'action_hugging_object',
@@ -19800,6 +19851,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
     }
     const weaponPresentationModes = <String>{
       'action_holding_staff',
+      'action_both_hands_holding_weapon',
       'action_floating_staff',
       'action_holding_magic_wand',
     };
@@ -26075,6 +26127,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
     if (weapons.isEmpty) return const SizedBox.shrink();
     final choices = [
       _tagsById['action_holding_staff'],
+      _tagsById['action_both_hands_holding_weapon'],
       _tagsById['action_floating_staff'],
     ].whereType<TagItem>().toList();
     if (choices.isEmpty) return const SizedBox.shrink();
@@ -26094,7 +26147,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
           const Text('武器呈現方式', style: TextStyle(fontWeight: FontWeight.w800)),
           const SizedBox(height: 3),
           Text(
-              '手持與漂浮擇一；會直接與「${weapons.map((tag) => tag.zh).join('、')}」組成完整提示詞，不會套用到一般物件。',
+              '選擇手持、雙手持或漂浮；會與「${weapons.map((tag) => tag.zh).join('、')}」組成完整提示詞。',
               style: TextStyle(fontSize: 12)),
           const SizedBox(height: 7),
           Wrap(
