@@ -10230,6 +10230,14 @@ List<TagItem> _seedTags() => [
         order: 10,
         support: 'description',
       ),
+      const TagItem(
+        id: 'camera_lap_pov',
+        group: _cameraFramingGroup,
+        zh: '膝枕視角・從對方腿上向上看',
+        en: 'lap pov',
+        order: 10,
+        support: 'official',
+      ),
       // A bundled natural-language instruction for a horizontal view from a
       // bed's long side. Eye level avoids turning this into a feet-forward
       // low-angle composition.

@@ -425,6 +425,81 @@ const expandedTagPickerSections = <String, List<String>>{
 
 final List<CatalogTagData> expandedPromptTags = <CatalogTagData>[
   ...singlePersonPoseTags,
+  // Danbooru's pose and gesture lists use these exact English tags. Keep
+  // relationships separate from solo poses and allow independent combinations.
+  ..._expandedTags(
+    prefix: 'official_extra_body_pose',
+    group: '全身姿勢',
+    order: 4,
+    adult: false,
+    support: 'official',
+    rows: const [
+      ['單手撐地倒立', 'one arm handstand'],
+      ['短跑起跑・雙手撐地預備衝刺', 'sprint start pose'],
+      ['側坐劈腿・雙腿左右伸開', 'side sitting split'],
+      ['前後劈腿・雙腿向前後伸開', 'front sitting split'],
+      ['舞王式・單腿站立雙手抓後抬腳', 'full dancer pose'],
+      ['椒鹽捲餅式・折身雙腿繞過頭頂', 'pretzel pose'],
+      ['肩立式・肩膀支撐雙腿朝上', 'shoulderstand'],
+      ["Jack-O 挑戰・低俯身臀部抬高", "jack-o' challenge"],
+    ],
+  ),
+  ..._expandedTags(
+    prefix: 'official_extra_character_pose',
+    group: '角色姿勢',
+    order: 4,
+    adult: false,
+    support: 'official',
+    rows: const [
+      ['膝枕邀請・拍大腿邀對方躺下', 'lap pillow invitation'],
+      ['可愛姿勢・抬手並膝', 'girly pose'],
+      ['拉坯手勢・雙手向前彎曲', 'potters wheel pose'],
+      ['馬兒姿勢・雙臂抬起模仿馬像', 'horse pose'],
+      ['加油姿勢・雙手握拳抬起', 'ganbaru pose'],
+      ['精彩姿勢・雙臂展開手心朝上', 'subarashii pose'],
+      ['啦啦隊勝利姿勢・單腳站立雙臂上舉', 'victory pose (gymnastics)'],
+    ],
+  ),
+  ..._expandedTags(
+    prefix: 'official_extra_arm_pose',
+    group: '手臂姿勢',
+    order: 4,
+    adult: false,
+    support: 'official',
+    rows: const [
+      ['雙臂頭上圍成圓圈', 'o arms'],
+      ['雙臂胸前交叉成 X', 'x arms'],
+      ['雙臂彎曲展示二頭肌', 'double biceps pose'],
+      ['側身展示胸肌的健美姿勢', 'side chest pose'],
+    ],
+  ),
+  ..._expandedTags(
+    prefix: 'official_extra_hand_pose',
+    group: '手部姿勢',
+    order: 4,
+    adult: false,
+    support: 'official',
+    rows: const [
+      ['雙手在臉旁交握表達喜悅', 'hands clasped in delight'],
+      ['雙手相接圍成圓圈', 'circle hands'],
+      ['抱拳禮・一手握拳另一手覆掌', 'palm-fist greeting'],
+      ['雙手投出影子戲造型', 'shadow puppet'],
+    ],
+  ),
+  ..._expandedTags(
+    prefix: 'official_extra_shared_pose',
+    group: '多人互動',
+    order: 4,
+    adult: false,
+    support: 'official',
+    rows: const [
+      ['膝枕・頭枕在對方大腿', 'lap pillow'],
+      ['身體橫躺在對方腿上', 'lying on lap'],
+      ['手推車式・一人撐地另一人抬雙腿', 'wheelbarrow pose'],
+      ['兩組人物分列畫面兩側對峙', 'opposing sides'],
+      ['頭枕在男性胸肌上', 'pectoral pillow'],
+    ],
+  ),
   ..._expandedTags(
     prefix: 'pose_three_point_support',
     group: '單人・跪蹲姿勢',
