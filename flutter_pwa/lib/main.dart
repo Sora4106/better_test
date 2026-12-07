@@ -325,6 +325,8 @@ const _cameraFaceFocusGroup = '鏡頭・臉部（眼睛／嘴巴／表情）';
 const _cameraFocusGroup = '鏡頭・身體聚焦（頭到腳）';
 const _cameraCropGroup = '鏡頭・裁切構圖';
 const _cameraBedViewGroup = '鏡頭・床位視角';
+const _showerSecretScenePrompt =
+    'An adult woman secretly gives an adult man a handjob while they hide inside a shower stall, while other adult women are unaware and showering, penis, butt, nipples, finger to another\'s mouth, seductive smile, panicking, pussy, female pubic hair, english text, speech bubble, "Shhhhh ! We\'re not alone", cramped, communal shower, smooth skin, shiny skin, glistening skin, wet, wet hair, hair over one breast, hiding, stealth, imminent kiss, breast press, against wall';
 const _objectFurnitureGroup = '物件・家具／室內';
 const _objectDiningGroup = '物件・飲食／餐具';
 const _objectStudyGroup = '物件・學習／藝術／音樂';
@@ -1696,8 +1698,9 @@ class _AdultPosePackage {
   /// body placement and motion in their own character block. This prevents a
   /// multi-person arrangement from collapsing into generic shared actions.
   bool get supportsIndividualRoleSplit =>
-      (femaleCount == 1 && (maleCount == 1 || maleCount == 2)) ||
-      _isFourPersonPackage;
+      id != 'shower_secret_handjob_group' &&
+      ((femaleCount == 1 && (maleCount == 1 || maleCount == 2)) ||
+          _isFourPersonPackage);
 
   /// Role-specific base poses for every existing four-person package. The
   /// shared relationship tags remain in the shared output; these only state
@@ -2668,6 +2671,15 @@ const _animationAdultPresets = <_AnimationAdultPreset>[
 ];
 
 final _adultPosePackages = <_AdultPosePackage>[
+  const _AdultPosePackage(
+    id: 'shower_secret_handjob_group',
+    name: '公共淋浴間・隱蔽手交',
+    description: '成年男女躲在淋浴隔間裡，其他成年女性在外淋浴且沒有察覺；包含噓聲對白與畫面細節。',
+    femaleCount: 3,
+    maleCount: 1,
+    personTags: [_showerSecretScenePrompt],
+    frameTags: [],
+  ),
   _AdultPosePackage(
     id: 'solo_fingering_seated_front',
     name: '坐姿手指自慰・正面',
@@ -8190,7 +8202,14 @@ List<TagItem> _seedTags() => [
       _tag('trait_slim', '身體特徵', '纖細體態', 'slender build', 1),
       _tag('trait_mature', '身體特徵', '成熟外貌（成年）', 'mature female', 1),
       _tag('trait_ass', '身體特徵', '臀部輪廓', 'ass', 1),
+      const TagItem(id: 'trait_butt', group: '身體特徵', zh: '臀部',
+          en: 'butt', order: 1, support: 'description'),
       _tag('trait_hips', '身體特徵', '髖部', 'hips', 1),
+      const TagItem(id: 'trait_smooth_skin', group: '身體特徵',
+          zh: '光滑肌膚', en: 'smooth skin', order: 1, support: 'description'),
+      const TagItem(id: 'trait_female_pubic_hair', group: '身體特徵',
+          zh: '女性陰毛（成年角色）', en: 'female pubic hair', order: 1,
+          adult: true, support: 'description'),
       _tag('trait_wide_hips', '身體特徵', '寬髖', 'wide hips', 1),
       _tag('trait_hip_dips', '身體特徵', '髖凹', 'hip dips', 1),
       _tag('trait_cameltoe', '身體特徵', '駱駝蹄（衣物凸顯輪廓）', 'cameltoe', 1,
@@ -9614,6 +9633,8 @@ List<TagItem> _seedTags() => [
       _tag('nudity_nude_female', '裸露', '裸體女性', 'nude female', 6, adult: true),
       _tag('nudity_vagina', '裸露', '陰部（成年角色）', 'vagina', 6, adult: true),
       _tag('nudity_penis', '裸露', '陰莖（成年角色）', 'penis', 6, adult: true),
+      const TagItem(id: 'nudity_pussy', group: '裸露', zh: '女性陰部（成年角色）',
+          en: 'pussy', order: 6, adult: true, support: 'description'),
       _tag('nudity_topless', '裸露', '上空', 'topless', 6, adult: true),
       _tag('nudity_bottomless', '裸露', '下空', 'bottomless', 6, adult: true),
       _tag('nudity_bare_shoulders', '裸露', '裸肩', 'bare shoulders', 6),
@@ -9726,6 +9747,34 @@ List<TagItem> _seedTags() => [
         conflictGroup: oralFellatioPrimaryConflictGroup,
       ),
       _tag('act_handjob', '性行為', '手交（成年角色）', 'handjob', 7, adult: true),
+      const TagItem(
+        id: 'scene_secret_handjob_shower_group',
+        group: '性行為・多人',
+        zh: '公共淋浴間・隱蔽手交與噓聲對白（成年角色）',
+        en: _showerSecretScenePrompt,
+        order: 7,
+        adult: true,
+        support: 'description',
+      ),
+      const TagItem(id: 'interaction_finger_to_another_mouth',
+          group: _twoPersonTouchGroup, zh: '手指貼在對方嘴唇示意安靜',
+          en: "finger to another's mouth", order: 4, support: 'description'),
+      const TagItem(id: 'interaction_others_showering_unaware',
+          group: _twoPersonTouchGroup, zh: '其他人在淋浴且沒有察覺',
+          en: 'other adult women showering unaware', order: 4,
+          support: 'description'),
+      const TagItem(id: 'interaction_hiding_in_shower_stall',
+          group: _twoPersonTouchGroup, zh: '躲在淋浴隔間',
+          en: 'hiding inside a shower stall', order: 4, support: 'description'),
+      const TagItem(id: 'action_showering', group: '動作', zh: '淋浴中',
+          en: 'showering', order: 4, support: 'description'),
+      const TagItem(id: 'pose_against_wall', group: '軀幹姿勢', zh: '身體靠牆',
+          en: 'against wall', order: 4, support: 'description'),
+      const TagItem(id: 'trait_hair_over_one_breast', group: '髮型',
+          zh: '頭髮覆蓋一側胸部', en: 'hair over one breast', order: 1,
+          support: 'description'),
+      const TagItem(id: 'action_stealth', group: '動作', zh: '隱蔽行動',
+          en: 'stealth', order: 4, support: 'description'),
       _tag('act_fingering', '性行為', '手指刺激（成年角色）', 'fingering', 7,
           adult: true, conflictGroup: 'masturbation_method'),
       _tag('act_masturbation', '性行為', '自慰（成年角色）', 'masturbation', 7,
@@ -9904,6 +9953,11 @@ List<TagItem> _seedTags() => [
           'thought bubble', 10),
       _tag('scene_decor_speech_bubble', _sceneDecorationGroup, '對話泡泡',
           'speech bubble', 10),
+      const TagItem(id: 'scene_decor_english_text', group: _sceneDecorationGroup,
+          zh: '英文文字', en: 'english text', order: 10, support: 'description'),
+      const TagItem(id: 'scene_decor_shower_secret_dialogue',
+          group: _sceneDecorationGroup, zh: '對白：噓！我們不是只有兩個人',
+          en: '"Shhhhh ! We\'re not alone"', order: 10, support: 'description'),
       _tag('scene_decor_sparkles', _sceneDecorationGroup, '閃亮星點', 'sparkles',
           10),
       _tag('scene_decor_musical_note', _sceneDecorationGroup, '漂浮音符',
@@ -10012,6 +10066,12 @@ List<TagItem> _seedTags() => [
       _tag('scene_wet_bed', _indoorSceneGroup, '濕床（成年角色）', 'wet bed', 9,
           adult: true),
       _tag('scene_bathroom', _indoorSceneGroup, '浴室', 'bathroom', 9),
+      const TagItem(id: 'scene_communal_shower', group: _indoorSceneGroup,
+          zh: '公共淋浴間', en: 'communal shower', order: 9, support: 'description'),
+      const TagItem(id: 'scene_shower_stall', group: _indoorSceneGroup,
+          zh: '淋浴隔間', en: 'shower stall', order: 9, support: 'description'),
+      const TagItem(id: 'scene_cramped', group: _indoorSceneGroup,
+          zh: '狹窄空間', en: 'cramped', order: 9, support: 'description'),
       _tag('scene_classroom', _indoorSceneGroup, '教室', 'classroom', 9),
       _tag('scene_beach', _outdoorSceneGroup, '海灘', 'beach', 9),
       _tag('scene_forest_clearing', _outdoorSceneGroup, '森林空地',
@@ -10036,6 +10096,10 @@ List<TagItem> _seedTags() => [
       _tag('effect_breath', '畫面', '呼出白氣', 'breath', 10),
       _tag('effect_snowflakes', '畫面', '飄落雪花', 'snowflakes', 10),
       _tag('effect_shiny_skin', '畫面', '發亮肌膚', 'shiny skin', 10),
+      const TagItem(id: 'effect_glistening_skin', group: '畫面',
+          zh: '水光肌膚', en: 'glistening skin', order: 10, support: 'description'),
+      const TagItem(id: 'effect_wet', group: '畫面', zh: '濕潤', en: 'wet',
+          order: 10, support: 'description'),
       _tag('effect_glitter', '畫面', '閃粉光點', 'glitter', 10),
       _tag('effect_light_particles', '畫面', '光粒子', 'light particles', 10),
       _tag('effect_black_fire', '畫面', '黑色火焰', 'black fire', 10),
