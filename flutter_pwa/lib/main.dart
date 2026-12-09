@@ -8132,6 +8132,14 @@ List<TagItem> _seedTags() => [
       _tag('role_tomboy', '角色類型', '假小子', 'tomboy', 0),
 
       // Appearance and body.
+      const TagItem(
+        id: 'face_delicate_feline',
+        group: '臉部特徵',
+        zh: '精緻的貓咪臉部',
+        en: 'delicate cat-like facial features',
+        order: 1,
+        support: 'description',
+      ),
       _tag('trait_long_hair', '髮長', '長髮', 'long hair', 1,
           conflictGroup: 'hair_length'),
       _tag('trait_short_hair', '髮長', '俐落短髮', 'cropped hair', 1,
@@ -11718,6 +11726,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
       tag.group == '臉部特徵' || tag.group == '表情';
 
   static const _staticFaceAppearanceIds = <String>{
+    'face_delicate_feline',
     'face_fangs',
     'face_sharp_teeth',
     'face_horns',
