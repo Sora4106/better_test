@@ -33,7 +33,7 @@ void main() {
     app.main();
     await enterImageWorkspace(tester);
     tester.widget<FilledButton>(
-        find.byKey(const ValueKey('home-navigation-step-0'))).onPressed!();
+        find.byKey(const ValueKey('home-navigation-step-5'))).onPressed!();
     await tester.pumpAndSettle();
     Finder sceneField() => find.byWidgetPredicate((widget) =>
         widget is TextField && widget.decoration?.labelText == '自訂場景提示詞');
@@ -82,8 +82,7 @@ void main() {
     tester.widget<FilledButton>(
         find.byKey(const ValueKey('home-navigation-step-0'))).onPressed!();
     await tester.pumpAndSettle();
-    expect(tester.widget<TextField>(sceneField()).controller!.text,
-        'luminous violet nebula');
+    expect(sceneField(), findsNothing);
     final clearStep = find.byTooltip('清除本大項標籤');
     tester.widget<IconButton>(find.ancestor(
         of: clearStep, matching: find.byType(IconButton)).first).onPressed!();
@@ -91,9 +90,22 @@ void main() {
     await tester.tap(find.text('確定清除'));
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pumpAndSettle();
-    expect(saved()['customScene'], isEmpty);
+    expect(saved()['customScene'], 'luminous violet nebula');
     expect(saved()['selectedIds'], isNot(contains('scene_bedroom')));
     expect(saved()['personSelectedIds']['0'], contains('clothing_shirt'));
+    tester.widget<FilledButton>(
+        find.byKey(const ValueKey('top-navigation-step-5'))).onPressed!();
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(sceneField()).controller!.text,
+        'luminous violet nebula');
+    tester.widget<IconButton>(find.ancestor(
+        of: find.byTooltip('清除本大項標籤'),
+        matching: find.byType(IconButton)).first).onPressed!();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('確定清除'));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+    expect(saved()['customScene'], isEmpty);
     tester.widget<FilledButton>(
         find.byKey(const ValueKey('top-navigation-output'))).onPressed!();
     await tester.pumpAndSettle();

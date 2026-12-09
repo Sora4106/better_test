@@ -21431,7 +21431,6 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
             '畫面',
           });
           _selectedIds.removeWhere(removable.contains);
-          _customScene.clear();
           _search.clear();
           _activeGroup = '全部';
           break;
@@ -21504,6 +21503,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
           break;
         case 5:
           _extraPositive.clear();
+          _customScene.clear();
           _sharedPoseExtra.clear();
           _reversePrompt.clear();
           _reversePromptResultSource = '';
@@ -33009,6 +33009,17 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
                 ),
                 const SizedBox(height: 9),
                 _manualInputField(
+                  controller: _customScene,
+                  labelText: '自訂場景提示詞',
+                  hintText: '例如：a quiet library at sunset, floating dust',
+                  helperText: '輸入英文，以逗號或換行分隔；會與已選場景一起輸出。',
+                  prefixIcon: Icons.edit_location_alt_outlined,
+                  minLines: 2,
+                  maxLines: 4,
+                  onChanged: _updateExtraPositive,
+                ),
+                const SizedBox(height: 10),
+                _manualInputField(
                   controller: _extraPositive,
                   labelText: '額外正向標籤',
                   hintText: '中文或英文，逗號／換行分隔',
@@ -33810,17 +33821,6 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
                   icon: const Icon(Icons.shuffle),
                 ),
               ),
-              _manualInputField(
-                controller: _customScene,
-                labelText: '自訂場景提示詞',
-                hintText: '例如：a quiet library at sunset, floating dust',
-                helperText: '輸入英文，以逗號或換行分隔；會與已選場景一起輸出。',
-                prefixIcon: Icons.edit_location_alt_outlined,
-                minLines: 2,
-                maxLines: 4,
-                onChanged: _updateExtraPositive,
-              ),
-              const SizedBox(height: 12),
               _stepTagPicker(
                 [
                   ...sceneCategoryNames.values,
