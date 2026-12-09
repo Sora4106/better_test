@@ -4,6 +4,7 @@ List<String> splitPromptText(String value, {bool splitCommas = false}) {
 
   final pieces = <String>[];
   final current = StringBuffer();
+  var parenthesisDepth = 0;
   void flush() {
     pieces.add(current.toString());
     current.clear();
@@ -11,7 +12,16 @@ List<String> splitPromptText(String value, {bool splitCommas = false}) {
 
   for (var i = 0; i < value.length; i++) {
     final unit = value.codeUnitAt(i);
-    if (unit == 46) {
+    final escaped = i > 0 && value.codeUnitAt(i - 1) == 92;
+    if (unit == 40 && !escaped) {
+      parenthesisDepth++;
+      current.writeCharCode(unit);
+    } else if (unit == 41 && !escaped) {
+      if (parenthesisDepth > 0) parenthesisDepth--;
+      current.writeCharCode(unit);
+    } else if ((unit == 59 || unit == 0xff1b) && parenthesisDepth > 0) {
+      current.write(', ');
+    } else if (unit == 46) {
       final nextIsDigit =
           i + 1 < value.length && isDigit(value.codeUnitAt(i + 1));
       final previous = i == 0 ? null : value.codeUnitAt(i - 1);
@@ -30,9 +40,11 @@ List<String> splitPromptText(String value, {bool splitCommas = false}) {
       }
     } else if (unit == 0x3002 ||
         unit == 59 ||
+        unit == 0xff1b ||
         unit == 10 ||
         unit == 13 ||
-        (splitCommas && (unit == 44 || unit == 0xff0c || unit == 0x3001))) {
+        (splitCommas && parenthesisDepth == 0 &&
+            (unit == 44 || unit == 0xff0c || unit == 0x3001))) {
       flush();
     } else {
       current.writeCharCode(unit);

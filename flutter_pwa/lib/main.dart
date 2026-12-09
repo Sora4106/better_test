@@ -17430,22 +17430,9 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
   bool get _isCompactMobileViewport => (html.window.innerWidth ?? 999) < 600;
 
   List<String> _extraTags(String value) {
-    // `;3` is a valid symbolic expression, even though a semicolon normally
-    // separates prompt tags. Keep it intact everywhere text is parsed.
-    const protectedSymbols = <String, String>{
-      ';3': '__bw_symbol_semicolon_three__',
-    };
-    var normalized = value;
-    for (final entry in protectedSymbols.entries) {
-      normalized = normalized.replaceAll(entry.key, ' ${entry.value} ');
-    }
-    final restore = <String, String>{
-      for (final entry in protectedSymbols.entries) entry.value: entry.key,
-    };
-    return splitPromptText(normalized, splitCommas: true)
+    return splitPromptText(value, splitCommas: true)
         .map(_cleanTag)
         .where((item) => item.isNotEmpty)
-        .map((item) => restore[item] ?? item)
         .toList();
   }
 
