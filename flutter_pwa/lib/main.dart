@@ -1346,12 +1346,14 @@ class PromptCombination {
     required this.tagIds,
     required this.extraPositive,
     this.kind = 'general',
+    this.clothingExtraPositive = '',
   });
 
   final String id;
   final String name;
   final List<String> tagIds;
   final String extraPositive;
+  final String clothingExtraPositive;
 
   /// Keeps specialised combinations in the workflow where they are useful.
   /// Legacy combinations intentionally fall back to `general`.
@@ -1363,6 +1365,7 @@ class PromptCombination {
         'tagIds': tagIds,
         'extraPositive': extraPositive,
         'kind': kind,
+        'clothingExtraPositive': clothingExtraPositive,
       };
 
   factory PromptCombination.fromJson(Map<String, dynamic> json) =>
@@ -1372,6 +1375,7 @@ class PromptCombination {
         tagIds: (json['tagIds'] as List? ?? []).map((id) => '$id').toList(),
         extraPositive: '${json['extraPositive'] ?? ''}',
         kind: '${json['kind'] ?? 'general'}',
+        clothingExtraPositive: '${json['clothingExtraPositive'] ?? ''}',
       );
 }
 
@@ -10516,6 +10520,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
   _ReversePromptAnalysis _reversePromptAnalysis =
       const _ReversePromptAnalysis.empty();
   String _reversePromptResultSource = '';
+  int _reverseTargetPersonIndex = -1;
   final Set<String> _reversePromptExcludedKeys = <String>{};
   final TextEditingController _negative = TextEditingController(
     text: _defaultNegativeText,
@@ -15805,6 +15810,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
         tagIds: ids.toList(),
         extraPositive: extra,
         kind: combination.kind,
+        clothingExtraPositive: combination.clothingExtraPositive,
       );
       changed = true;
     }
@@ -16254,6 +16260,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
       }
       _collectUnknownExtraPositiveTags();
       _reversePrompt.text = '${data['reversePrompt'] ?? ''}';
+      _reverseTargetPersonIndex = (data['reverseTargetPersonIndex'] as num?)?.toInt() ?? -1;
       _reversePromptResultSource = '${data['reversePromptResultSource'] ?? ''}';
       _reversePromptExcludedKeys
         ..clear()
@@ -16357,6 +16364,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
               ? const <String>[]
               : _unregisteredPositiveTags.toList(),
         'reversePrompt': _reversePrompt.text,
+        'reverseTargetPersonIndex': _reverseTargetPersonIndex,
         'reversePromptResultSource': _reversePromptResultSource,
         'reversePromptExcludedKeys': _reversePromptExcludedKeys.toList(),
         'negative': _negative.text,
@@ -20744,8 +20752,15 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
     _peopleCount = _personSlots.length;
   }
 
+  int? _reverseTargetPerson(int? original) =>
+      _reverseTargetPersonIndex >= 0 &&
+              _reverseTargetPersonIndex < _personSlots.length
+          ? _reverseTargetPersonIndex
+          : original;
+
   Future<void> _applyReverseSingleTag(
       TagItem tag, int? personIndex, _ReversePromptAnalysis analysis) async {
+    personIndex = _reverseTargetPerson(personIndex);
     final targetIndex = personIndex != null && !_isGlobalPromptTag(tag)
         ? personIndex
         : null;
@@ -20763,6 +20778,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
 
   void _applyReverseSingleUnmatched(
       String token, int? personIndex, _ReversePromptAnalysis analysis) {
+    personIndex = _reverseTargetPerson(personIndex);
     if (personIndex != null && personIndex >= 10) return;
     setState(() {
       if (personIndex == null) {
@@ -21010,22 +21026,20 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
       Color? backgroundColor,
       BorderSide? side,
     }) {
-      final chip = committed
-          ? InputChip(
+      final chip = InputChip(
               avatar: avatar,
               label: Text(label),
               visualDensity: VisualDensity.compact,
               backgroundColor: backgroundColor,
               side: side,
-              onPressed: onApply,
-              onDeleted: () => _dismissReversePromptAnalysisEntry(entryKey),
-            )
-          : Chip(
-              avatar: avatar,
-              label: Text(label),
-              visualDensity: VisualDensity.compact,
-              backgroundColor: backgroundColor,
-              side: side,
+              onPressed: () {
+                if (!committed) _commitReversePromptAnalysis();
+                onApply();
+              },
+              onDeleted: () {
+                if (!committed) _commitReversePromptAnalysis();
+                _dismissReversePromptAnalysisEntry(entryKey);
+              },
             );
       return tooltip == null ? chip : Tooltip(message: tooltip, child: chip);
     }
@@ -21043,13 +21057,14 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
             avatar: const Icon(Icons.person_outline, size: 16),
             label: '角色：${character.characterZh} · ${character.characterEn}',
             onApply: () {
-              if (personIndex >= 10) return;
+              final targetIndex = _reverseTargetPerson(personIndex)!;
+              if (targetIndex >= 10) return;
               setState(() {
-                _ensureReversePersonSlot(personIndex, analysis);
-                if (_characterForNew(_personSlots[personIndex])?.id !=
+                _ensureReversePersonSlot(targetIndex, analysis);
+                if (_characterForNew(_personSlots[targetIndex])?.id !=
                     character.id) {
                   _applyReversePersonAnalysis(
-                    personIndex,
+                    targetIndex,
                     _ReversePersonAnalysis(
                       tokens: const [],
                       matchedTags: const [],
@@ -21070,11 +21085,12 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
               avatar: const Icon(Icons.movie_outlined, size: 16),
               label: '作品：$animeTag',
               onApply: () {
-                if (personIndex >= 10) return;
+                final targetIndex = _reverseTargetPerson(personIndex)!;
+                if (targetIndex >= 10) return;
                 setState(() {
-                  _ensureReversePersonSlot(personIndex, analysis);
+                  _ensureReversePersonSlot(targetIndex, analysis);
                   _applyReversePersonAnalysis(
-                    personIndex,
+                    targetIndex,
                     _ReversePersonAnalysis(
                       tokens: const [],
                       matchedTags: const [],
@@ -21213,11 +21229,28 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
                   style: TextStyle(color: tone.onSurfaceVariant, fontSize: 12)),
             ],
           ),
-          if (committed) ...[
+          ...[
             const SizedBox(height: 4),
             Text(
-              '點選標籤可加入對應項目；點 X 可清除分析結果中的該項，不會取消已加入的選擇。',
+              '選擇人物後點標籤即可加入；共用場景與鏡頭仍加入共用區。點 X 只移除分析結果。',
               style: TextStyle(fontSize: 12, color: tone.onSurfaceVariant),
+            ),
+            const SizedBox(height: 8),
+            DropdownButtonFormField<int>(
+              key: const ValueKey('reverse-target-person'),
+              initialValue: _reverseTargetPersonIndex >= 0 &&
+                      _reverseTargetPersonIndex < _personSlots.length
+                  ? _reverseTargetPersonIndex : -1,
+              decoration: const InputDecoration(labelText: '加入標籤的人物'),
+              items: [
+                const DropdownMenuItem(value: -1, child: Text('依原本人物分組自動分配')),
+                for (var i = 0; i < _personSlots.length; i++)
+                  DropdownMenuItem(value: i, child: Text('人物 ${i + 1} · ${_characterChineseForSlot(_personSlots[i], i).join('、')}')),
+              ],
+              onChanged: (value) => setState(() {
+                _reverseTargetPersonIndex = value ?? -1;
+                _persist();
+              }),
             ),
           ],
           const SizedBox(height: 10),
@@ -21837,6 +21870,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
       _customScene.text = '${data['customScene'] ?? ''}';
       _collectUnknownExtraPositiveTags();
       _reversePrompt.text = '${data['reversePrompt'] ?? ''}';
+      _reverseTargetPersonIndex = (data['reverseTargetPersonIndex'] as num?)?.toInt() ?? -1;
       _reversePromptResultSource = '${data['reversePromptResultSource'] ?? ''}';
       _reversePromptExcludedKeys
         ..clear()
@@ -23979,10 +24013,12 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
   }
 
   Future<void> _saveClothingCombinationFromPerson(int personIndex) async {
+    if (personIndex < 0 || personIndex >= _personSlots.length) return;
     final clothingTags = _selectedTagsForPerson(personIndex)
         .where(_isClothingOrEquipmentTag)
         .toList();
-    if (clothingTags.isEmpty) {
+    final clothingExtra = _personSlots[personIndex].clothingExtraPositive.trim();
+    if (clothingTags.isEmpty && clothingExtra.isEmpty) {
       return;
     }
     final preview = _clothingOutputTagsFromSelection(clothingTags);
@@ -24000,6 +24036,10 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
             children: [
               Text(
                   '將儲存人物 ${personIndex + 1} 目前的完整服裝配置（${clothingTags.length} 個設定，合成為 ${preview.length} 個輸出標籤）。'),
+              if (clothingExtra.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text('服裝／配件補充：$clothingExtra'),
+              ],
               const SizedBox(height: 8),
               const Text('新版服裝輸出預覽：',
                   style: TextStyle(fontWeight: FontWeight.w700)),
@@ -24050,7 +24090,8 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
         ],
       ),
     );
-    nameController.dispose();
+    // The dialog remains mounted during its closing animation.
+    Future<void>.delayed(const Duration(milliseconds: 400), nameController.dispose);
 
     final trimmedName = name?.trim() ?? '';
     if (trimmedName.isEmpty) return;
@@ -24060,6 +24101,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
       tagIds: clothingTags.map((tag) => tag.id).toList(),
       extraPositive: '',
       kind: 'clothing',
+      clothingExtraPositive: clothingExtra,
     );
     setState(() {
       _combinations.insert(0, combination);
@@ -24166,6 +24208,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
   Future<void> _editCombination({PromptCombination? existing}) async {
     final name = TextEditingController(text: existing?.name ?? '');
     final extra = TextEditingController(text: existing?.extraPositive ?? '');
+    final clothingExtra = TextEditingController(text: existing?.clothingExtraPositive ?? '');
     final search = TextEditingController();
     final selected = <String>{...?existing?.tagIds};
     var activeGroup = '';
@@ -24229,6 +24272,15 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
                                     'custom prompt, \u6216\u7528\u9017\u865F\u5206\u9694',
                               ),
                             ),
+                            if (existing?.kind == 'clothing') ...[
+                              const SizedBox(height: 10),
+                              TextField(
+                                controller: clothingExtra,
+                                minLines: 2,
+                                maxLines: 4,
+                                decoration: const InputDecoration(labelText: '服裝／配件補充'),
+                              ),
+                            ],
                             const SizedBox(height: 10),
                             Text(
                               '\u5DF2\u9078\u6A19\u7C64\uFF1A${selectedTags.length} \u500B\uFF08\u76F8\u540C\u885D\u7A81\u985E\u5225\u6703\u5728\u5957\u7528\u6642\u63D0\u793A\u66FF\u63DB\uFF09',
@@ -24361,7 +24413,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
                 onPressed: () {
                   final trimmedName = name.text.trim();
                   if (trimmedName.isEmpty ||
-                      (selected.isEmpty && extra.text.trim().isEmpty)) {
+                      (selected.isEmpty && extra.text.trim().isEmpty && clothingExtra.text.trim().isEmpty)) {
                     return;
                   }
                   Navigator.pop(
@@ -24373,6 +24425,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
                       tagIds: selected.toList(),
                       extraPositive: extra.text.trim(),
                       kind: existing?.kind ?? 'general',
+                      clothingExtraPositive: clothingExtra.text.trim(),
                     ),
                   );
                 },
@@ -24384,9 +24437,12 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
         },
       ),
     );
-    name.dispose();
-    extra.dispose();
-    search.dispose();
+    Future<void>.delayed(const Duration(milliseconds: 400), () {
+      name.dispose();
+      extra.dispose();
+      clothingExtra.dispose();
+      search.dispose();
+    });
     if (result == null) return;
     setState(() {
       final index = _combinations.indexWhere((item) => item.id == result!.id);
@@ -24434,7 +24490,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
     final tags = storedTags.where((tag) => _showAdult || !tag.adult).toList();
     final skippedAdult = storedTags.length > tags.length;
     final replacesClothing =
-        !skippedAdult && _isClothingCombination(combination);
+        !skippedAdult && _isClothingCombination(combination) && tags.any(_isClothingOrEquipmentTag);
     final conflicts = <String, TagItem>{};
     for (final tag in tags) {
       for (final current in _selectedTagsForPerson(personIndex)) {
@@ -24499,6 +24555,17 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
     _personCombinationIds
         .putIfAbsent(personIndex, () => <String>{})
         .add(combination.id);
+    if (_isClothingCombination(combination) && combination.clothingExtraPositive.trim().isNotEmpty) {
+      final slot = _personSlots[personIndex];
+      final values = _poseExtraPrompts(slot.clothingExtraPositive);
+      final seen = values.map(_reverseExtraKey).toSet();
+      for (final value in _poseExtraPrompts(combination.clothingExtraPositive)) {
+        if (seen.add(_reverseExtraKey(value))) values.add(value);
+      }
+      slot.clothingExtraPositive = values.join(', ');
+      _personSearchControllers['$personIndex:clothing-extra-positive']?.text = slot.clothingExtraPositive;
+      _collectUnknownExtraPositiveTags();
+    }
     setState(() {
       _persist();
     });
@@ -24694,6 +24761,14 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
                       alignment: Alignment.centerLeft,
                       child: Text(
                           '額外正向：${_extraTags(combination.extraPositive).map(_positiveEnglishTag).join(', ')}'),
+                    ),
+                  ),
+                if (combination.clothingExtraPositive.trim().isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text('服裝／配件補充：${combination.clothingExtraPositive}'),
                     ),
                   ),
                 const SizedBox(height: 8),
