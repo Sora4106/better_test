@@ -14,6 +14,23 @@ class ExpandedScene {
 }
 
 const expandedScenes = <ExpandedScene>[
+  // Celestial and divine locations, shared across indoor and outdoor scenes.
+  ExpandedScene('天國／天堂', 'heaven', 'celestial', indoor: false),
+  ExpandedScene('雲海之上的天國', 'heaven above a sea of clouds', 'celestial', indoor: false),
+  ExpandedScene('天國大門', 'gates of heaven', 'celestial', indoor: false),
+  ExpandedScene('通往天國的雲端階梯', 'cloud stairway leading to heaven', 'celestial', indoor: false),
+  ExpandedScene('雲端天使花園', 'angelic garden among the clouds', 'celestial', indoor: false),
+  ExpandedScene('天界浮空島', 'floating island in the celestial realm', 'celestial', indoor: false),
+  ExpandedScene('雲海中的神聖石台', 'sacred stone platform above the clouds', 'celestial', indoor: false),
+  ExpandedScene('天界虹光橋', 'rainbow bridge in the celestial realm', 'celestial', indoor: false),
+  ExpandedScene('天界審判庭', 'heavenly judgment hall', 'celestial', indoor: true),
+  ExpandedScene('神聖審判法庭', 'divine court of judgment', 'celestial', indoor: true),
+  ExpandedScene('天國王座大廳', 'heavenly throne hall', 'celestial', indoor: true),
+  ExpandedScene('天使議會殿堂', 'angelic council chamber', 'celestial', indoor: true),
+  ExpandedScene('神聖大教堂', 'sacred grand cathedral', 'celestial', indoor: true),
+  ExpandedScene('靈魂審判之廳', 'hall of souls awaiting judgment', 'celestial', indoor: true),
+  ExpandedScene('天界檔案圖書館', 'celestial archive library', 'celestial', indoor: true),
+  ExpandedScene('神聖水晶祭壇', 'sacred crystal altar hall', 'celestial', indoor: true),
   // Indoor: home and daily life.
   ExpandedScene('陽光灑落的閣樓臥室', 'sunlit attic bedroom', 'home', indoor: true),
   ExpandedScene('窗邊閱讀角', 'window-side reading nook', 'home', indoor: true),
@@ -223,6 +240,7 @@ const expandedScenes = <ExpandedScene>[
 ];
 
 const sceneCategoryNames = <String, String>{
+  'celestial': '神聖／天界 · Celestial',
   'home': '室內・居家生活 · Home',
   'commerce': '室內・餐飲商店 · Shops',
   'work': '室內・學習工作 · Work',
