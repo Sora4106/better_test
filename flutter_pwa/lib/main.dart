@@ -15222,7 +15222,16 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
       }
     }
     if (sections.isEmpty) return '';
-    return sections.join(',\n    ');
+    // A single enclosing outfit block keeps unscoped clothing descriptors and
+    // manually entered clothing together with garment blocks. Existing inner
+    // blocks retain their individual weights, when configured.
+    if (sections.length == 1 &&
+        (grouped.keys.single != _unscopedClothingWeightBlockKey ||
+            (weightSlot != null &&
+                _clothingWeightForBlock(weightSlot, grouped.keys.single) != null))) {
+      return sections.single;
+    }
+    return '(${sections.join(',\n    ')})';
   }
 
   int get _personSelectedCount =>
