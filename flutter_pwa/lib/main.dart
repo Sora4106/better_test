@@ -31464,37 +31464,127 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
     final identityTags = tags.where(_isAnimalIdentityTag).toList();
     final physicalTags =
         tags.where((tag) => !_isAnimalIdentityTag(tag)).toList();
-    if (identityTags.isEmpty) {
-      return _tagPickerOptionLayout(tags, personIndex: personIndex);
+    const species = <(String, String, List<String>)>[
+      ('貓', 'Cat', ['cat', 'feline']),
+      ('狗', 'Dog', ['dog', 'canine']),
+      ('狼', 'Wolf', ['wolf', 'wolves']),
+      ('狐狸', 'Fox', ['fox']),
+      ('兔子', 'Rabbit', ['rabbit', 'bunny', 'hare']),
+      ('熊', 'Bear', ['bear']),
+      ('鳥', 'Bird', ['bird']),
+      ('馬', 'Horse', ['horse']),
+      ('鼠', 'Mouse', ['mouse']),
+      ('牛', 'Cow', ['cow']),
+      ('虎', 'Tiger', ['tiger']),
+      ('浣熊', 'Raccoon', ['raccoon']),
+      ('獅子', 'Lion', ['lion']),
+      ('鹿', 'Deer', ['deer']),
+      ('羊', 'Sheep', ['sheep']),
+      ('山羊', 'Goat', ['goat']),
+      ('松鼠', 'Squirrel', ['squirrel']),
+      ('黑豹', 'Panther', ['panther']),
+      ('豺', 'Jackal', ['jackal']),
+      ('蝙蝠', 'Bat', ['bat']),
+      ('雪豹', 'Snow leopard', ['snow leopard']),
+      ('熊貓', 'Panda', ['panda']),
+      ('美洲豹', 'Jaguar', ['jaguar']),
+      ('鼬', 'Weasel', ['weasel']),
+      ('猴子', 'Monkey', ['monkey']),
+      ('豬', 'Pig', ['pig']),
+      ('豹', 'Leopard', ['leopard']),
+      ('水獺', 'Otter', ['otter']),
+      ('羊駝', 'Alpaca', ['alpaca']),
+    ];
+    final grouped = <String, List<TagItem>>{};
+    final other = <TagItem>[];
+    for (final tag in physicalTags) {
+      final value = tag.en.toLowerCase();
+      final match = species.where((animal) => animal.$3.any(
+          (word) => RegExp(r'\b' + RegExp.escape(word) + r'\b').hasMatch(value)));
+      if (match.isEmpty) {
+        other.add(tag);
+      } else {
+        grouped.putIfAbsent(match.first.$2, () => []).add(tag);
+      }
     }
+    IconData partIcon(TagItem tag) {
+      if (_isAnimalEarTypeTag(tag)) return Icons.hearing;
+      if (_isAnimalTailTypeTag(tag)) return Icons.gesture;
+      if (_isAnimalHandTypeTag(tag)) return Icons.pets;
+      if (_isAnimalFootTypeTag(tag)) return Icons.directions_walk;
+      return Icons.auto_awesome_outlined;
+    }
+    final selectedIds = personIndex == null
+        ? _selectedIds
+        : _personTagIds(personIndex);
     const tone = Color(0xffa78bfa);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          '獸人與特殊角色特徵',
-          style: TextStyle(fontWeight: FontWeight.w800),
-        ),
-        const SizedBox(height: 3),
-        Text(
-          '獸人角色可選 anthro；需要全身毛茸茸時可再加 furry。扶他會只套用到目前人物，兩者都可同時使用。',
-          style: TextStyle(
-            fontSize: 12,
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
-        ),
-        const SizedBox(height: 8),
-        _tagPickerOptionLayout(identityTags, personIndex: personIndex),
+        if (identityTags.isNotEmpty) ...[
+          const Text('獸人與特殊角色特徵',
+              style: TextStyle(fontWeight: FontWeight.w800)),
+          const SizedBox(height: 8),
+          _tagPickerOptionLayout(identityTags, personIndex: personIndex),
+        ],
         if (physicalTags.isNotEmpty) ...[
           const SizedBox(height: 10),
           Divider(color: tone.withValues(alpha: .5), height: 1),
           const SizedBox(height: 9),
-          const Text(
-            '獸耳、獸尾、獸手與獸足',
-            style: TextStyle(fontWeight: FontWeight.w800),
-          ),
+          const Text('動物部位 · 耳朵／尾巴／獸爪／獸足',
+              style: TextStyle(fontWeight: FontWeight.w800)),
           const SizedBox(height: 7),
-          _tagPickerOptionLayout(physicalTags, personIndex: personIndex),
+          for (final animal in species)
+            if (grouped[animal.$2] case final options?)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 3),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SizedBox(
+                      width: 100,
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 10),
+                        child: Text('${animal.$1} · ${animal.$2}',
+                            style: const TextStyle(fontWeight: FontWeight.w700)),
+                      ),
+                    ),
+                    Expanded(
+                      child: Wrap(
+                        spacing: 4,
+                        runSpacing: 4,
+                        children: [
+                          for (final tag in options)
+                            IconButton.filledTonal(
+                              key: ValueKey('animal-part:${personIndex ?? -1}:${tag.id}'),
+                              tooltip: '${tag.zh} · ${tag.en}',
+                              isSelected: selectedIds.contains(tag.id),
+                              onPressed: () => _toggle(tag, personIndex: personIndex),
+                              icon: Icon(partIcon(tag), size: 20),
+                              selectedIcon: Icon(partIcon(tag), size: 20),
+                              style: IconButton.styleFrom(
+                                foregroundColor: selectedIds.contains(tag.id)
+                                    ? const Color(0xff171326)
+                                    : Theme.of(context).colorScheme.onSurfaceVariant,
+                                backgroundColor: selectedIds.contains(tag.id)
+                                    ? tone
+                                    : Theme.of(context).colorScheme.surfaceContainerHighest,
+                                fixedSize: const Size.square(42),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          if (other.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            const Text('通用與其他特徵 · General',
+                style: TextStyle(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 6),
+            _tagPickerOptionLayout(other, personIndex: personIndex),
+          ],
         ],
       ],
     );

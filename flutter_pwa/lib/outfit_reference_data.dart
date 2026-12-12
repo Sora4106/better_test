@@ -240,6 +240,24 @@ class OutfitReferencePresetData {
 
 const outfitReferencePresets = <OutfitReferencePresetData>[
   OutfitReferencePresetData(
+    id: 'white_gold_cleric_blue_ribbon',
+    category: '幻想／神官',
+    name: '白金藍緞帶神官服 · White and Gold Cleric',
+    palette: '白色 × 金色 × 藍色',
+    description: '白色長袍與及膝白裙，搭配喇叭長袖、金邊、藍色頸帶與白鞋。',
+    pieces: [],
+    unifiedPhraseZh: '白金藍緞帶神官服',
+    unifiedPhraseEn: 'white robe, cleric, long sleeves, bell sleeves, gold trim, blue ribbon, neck ribbon, gold clasp, white skirt, knee-length skirt, white shoes',
+    unifiedPhraseSections: [
+      OutfitUnifiedPhraseSectionData(id: 'upper', zh: '白色長袍', en: 'white robe, cleric'),
+      OutfitUnifiedPhraseSectionData(id: 'sleeves', zh: '喇叭長袖', en: 'long sleeves, bell sleeves'),
+      OutfitUnifiedPhraseSectionData(id: 'upper', zh: '白色長袍', en: 'gold trim'),
+      OutfitUnifiedPhraseSectionData(id: 'accessory', zh: '藍色頸帶與金扣', en: 'blue ribbon, neck ribbon, gold clasp'),
+      OutfitUnifiedPhraseSectionData(id: 'lower', zh: '及膝白裙', en: 'white skirt, knee-length skirt'),
+      OutfitUnifiedPhraseSectionData(id: 'footwear', zh: '白鞋', en: 'white shoes'),
+    ],
+  ),
+  OutfitReferencePresetData(
     id: 'eastern_fantasy_festival_red_white',
     category: '幻想／東方',
     name: '紅白東方幻想祭典服 · Red and White Festival',
