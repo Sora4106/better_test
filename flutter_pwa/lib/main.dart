@@ -14,6 +14,7 @@ import 'attached_outfit_reference_data.dart'
     show attachedPosePackages, attachedPosePackagesByCategory;
 import 'attached_standalone_tag_data.dart';
 import 'catalog_data.dart';
+import 'cat_angel_pose_data.dart';
 import 'clothing_part_glyph.dart';
 import 'clothing_taxonomy.dart';
 import 'elsword_job_outfit_data.dart';
@@ -10244,6 +10245,43 @@ List<TagItem> _seedTags() => [
       _tag('camera_toe_focus', _cameraFocusGroup, '腳趾聚焦', 'toe focus', 10),
 
       // Cropped tags describe a body part being intentionally cut by the frame.
+      // These describe framing rather than removal of the character's anatomy.
+      for (final part in const <(String, String, String)>[
+        ('head', '頭部', 'head'),
+        ('face', '臉部', 'face'),
+        ('eyes', '眼睛', 'eyes'),
+        ('ears', '耳朵', 'ears'),
+        ('hair', '頭髮', 'hair'),
+        ('neck', '頸部', 'neck'),
+        ('shoulders', '肩膀', 'shoulders'),
+        ('chest', '胸口', 'chest'),
+        ('torso', '軀幹', 'torso'),
+        ('abdomen', '腹部', 'abdomen'),
+        ('waist', '腰部', 'waist'),
+        ('hips', '臀髖', 'hips'),
+        ('arms', '手臂', 'arms'),
+        ('upper_arms', '上臂', 'upper arms'),
+        ('elbows', '手肘', 'elbows'),
+        ('forearms', '前臂', 'forearms'),
+        ('wrists', '手腕', 'wrists'),
+        ('hands', '雙手', 'hands'),
+        ('fingers', '手指', 'fingers'),
+        ('thighs', '大腿', 'thighs'),
+        ('knees', '膝蓋', 'knees'),
+        ('calves', '小腿', 'calves'),
+        ('legs', '雙腿', 'legs'),
+        ('ankles', '腳踝', 'ankles'),
+        ('feet', '雙腳', 'feet'),
+        ('toes', '腳趾', 'toes'),
+      ])
+        TagItem(
+          id: 'camera_exclude_${part.$1}',
+          group: _cameraCropGroup,
+          zh: '不要${part.$2}（畫面外）',
+          en: 'no ${part.$3} visible in frame',
+          order: 10,
+          support: 'description',
+        ),
       _tag('camera_cropped_head', _cameraCropGroup, '頭部裁切', 'cropped head', 10),
       _tag('camera_cropped_shoulders', _cameraCropGroup, '肩膀裁切',
           'cropped shoulders', 10),
@@ -28665,6 +28703,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
       ..._felineSoloPosePackagesWithSides,
       ..._felineInteractionPackagesWithSides,
       ..._twoPersonInteractionPackagesWithSides,
+      ...catAngelPosePackages,
       ...attachedPosePackages,
     ]) {
       if (_promptPackageNaturalPromptVariants(package)
@@ -29605,6 +29644,16 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
                           icon: Icons.pets_outlined,
                           tone: const Color(0xfff59e0b),
                           packages: _petCompanionPosePackagesWithSides,
+                          previewAsCards: true,
+                        ),
+                        _promptPackagePanel(
+                          personIndex: index,
+                          panelId: 'cat-angel-pose',
+                          title: '貓咪與天使翅膀姿勢',
+                          subtitle: '40 組動作，依貓咪互動、翅膀展開、收合及飛行分類。',
+                          icon: Icons.auto_awesome_outlined,
+                          tone: const Color(0xfffbbf24),
+                          packages: catAngelPosePackages,
                           previewAsCards: true,
                         ),
                         _promptPackagePanel(
@@ -33402,6 +33451,8 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
       _poseSearchEntry(package, '枕頭互動 pillow'),
     for (final package in _petCompanionPosePackagesWithSides)
       _poseSearchEntry(package, '寵物互動 pet companion'),
+    for (final package in catAngelPosePackages)
+      _poseSearchEntry(package, '貓咪天使翅膀 cat angel wings'),
     for (final package in _felineSoloPosePackagesWithSides)
       _poseSearchEntry(package, '貓咪單人 貓系 cat feline'),
     for (final package in _lalaWolfGirlPosePackagesWithSides)
