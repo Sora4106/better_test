@@ -10558,6 +10558,36 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
   final List<CatalogCharacter> _customCharacters = <CatalogCharacter>[];
   final List<OriginalCharacterPreset> _originalCharacterPresets =
       <OriginalCharacterPreset>[];
+  static const _qiernaPresetId = 'builtin_original_qierna';
+
+  List<OriginalCharacterPreset> get _builtInOriginalCharacterPresets => [
+        OriginalCharacterPreset(
+          id: _qiernaPresetId,
+          name: '琪爾娜',
+          featureTagIds: const [
+            'catalog_face_cat_ears',
+            'catalog_trait_cat_tail',
+            'animal_ear_color_white',
+            'animal_tail_color_white',
+            'catalog_trait_anthro',
+            'hair_very_long',
+            'trait_silver_hair',
+            'hair_style_wispy_bangs',
+            'hair_style_long_sidelocks',
+            'trait_blue_eyes',
+            'body_small_breasts',
+            'face_delicate_feline',
+          ],
+          originalTraits: 'white catgirl, white hair, flowing hair, fair skin, halo, divine aura, petite body, small mouth, delicate facial features, Halo Above the Head',
+          featureExtraPositive: '',
+          hairGradientColorIds: const ['trait_silver_hair'],
+          hairGradientStyle: _defaultHairGradientStyle,
+          physicalTraitGradientColorIds: const {
+            _animalEarColorGroup: ['animal_ear_color_white'],
+            _animalTailColorGroup: ['animal_tail_color_white'],
+          },
+        ),
+      ];
   final Map<int, List<_RemoteAnime>> _remoteAnimeResults =
       <int, List<_RemoteAnime>>{};
   final Map<int, _RemoteAnime> _remoteAnimeSelection = <int, _RemoteAnime>{};
@@ -23215,15 +23245,16 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
 
   Widget _originalCharacterPresetPicker(int index) {
     final slot = _personSlots[index];
+    final builtIns = _builtInOriginalCharacterPresets;
     OriginalCharacterPreset? selectedPreset;
-    for (final preset in _originalCharacterPresets) {
+    for (final preset in [...builtIns, ..._originalCharacterPresets]) {
       if (preset.id == slot.originalCharacterPresetId) {
         selectedPreset = preset;
         break;
       }
     }
     final presets = List<OriginalCharacterPreset>.from(
-      _originalCharacterPresets,
+      [...builtIns, ..._originalCharacterPresets],
     )..sort((a, b) => a.name.compareTo(b.name));
     return Container(
       width: double.infinity,
@@ -23250,7 +23281,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
                   style: TextStyle(fontWeight: FontWeight.w700),
                 ),
               ),
-              if (selectedPreset != null)
+              if (selectedPreset != null && selectedPreset.id != _qiernaPresetId)
                 IconButton(
                   tooltip: '刪除目前原創角色預設',
                   onPressed: () =>
@@ -23275,7 +23306,9 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
               children: [
                 for (final preset in presets)
                   ChoiceChip(
-                    label: Text(preset.name),
+                    label: Text(preset.id == _qiernaPresetId
+                        ? '${preset.name} · Qierna（內建）'
+                        : preset.name),
                     selected: preset.id == slot.originalCharacterPresetId,
                     onSelected: (selected) {
                       if (selected)
@@ -32646,11 +32679,14 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
                             width: 150,
                             child: DropdownButtonFormField<String>(
                                 initialValue: slot.gender,
+                                isExpanded: true,
                                 decoration:
                                     const InputDecoration(labelText: '性別/類型'),
                                 items: const ['女性', '男性', '其他/異種']
                                     .map((value) => DropdownMenuItem(
-                                        value: value, child: Text(value)))
+                                        value: value,
+                                        child: Text(value,
+                                            overflow: TextOverflow.ellipsis)))
                                     .toList(),
                                 onChanged: (value) => setState(() {
                                       if (value != null &&
