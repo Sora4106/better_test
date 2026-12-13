@@ -29,6 +29,7 @@ import 'object_catalog_data.dart';
 import 'package_keyword_search.dart';
 import 'prompt_punctuation.dart';
 import 'prompt_package_data.dart';
+import 'sleep_divine_pose_data.dart';
 
 enum _SearchScope {
   all('全部'),
@@ -28744,6 +28745,8 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
       ..._felineInteractionPackagesWithSides,
       ..._twoPersonInteractionPackagesWithSides,
       ...catAngelPosePackages,
+      ...sleepPosePackages,
+      ...divineLightningPosePackages,
       ...attachedPosePackages,
     ]) {
       if (_promptPackageNaturalPromptVariants(package)
@@ -29684,6 +29687,26 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
                           icon: Icons.pets_outlined,
                           tone: const Color(0xfff59e0b),
                           packages: _petCompanionPosePackagesWithSides,
+                          previewAsCards: true,
+                        ),
+                        _promptPackagePanel(
+                          personIndex: index,
+                          panelId: 'sleep-pose',
+                          title: '睡眠與午睡姿勢',
+                          subtitle: '20 組仰睡、側睡、趴睡、抱枕、睡眠符號及貓咪陪睡姿勢。',
+                          icon: Icons.bedtime_outlined,
+                          tone: const Color(0xffa78bfa),
+                          packages: sleepPosePackages,
+                          previewAsCards: true,
+                        ),
+                        _promptPackagePanel(
+                          personIndex: index,
+                          panelId: 'divine-lightning-pose',
+                          title: '天使雷擊與審判姿勢',
+                          subtitle: '10 組聖經、展翼、指定目標、魔法陣與天雷動作。',
+                          icon: Icons.bolt_outlined,
+                          tone: const Color(0xff7dd3fc),
+                          packages: divineLightningPosePackages,
                           previewAsCards: true,
                         ),
                         _promptPackagePanel(
@@ -33583,6 +33606,10 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
       _poseSearchEntry(package, '寵物互動 pet companion'),
     for (final package in catAngelPosePackages)
       _poseSearchEntry(package, '貓咪天使翅膀 cat angel wings'),
+    for (final package in sleepPosePackages)
+      _poseSearchEntry(package, '睡眠 午睡 抱枕 貓咪 sleep nap'),
+    for (final package in divineLightningPosePackages)
+      _poseSearchEntry(package, '天使 雷擊 天雷 審判 聖經 lightning angel judgment'),
     for (final package in _felineSoloPosePackagesWithSides)
       _poseSearchEntry(package, '貓咪單人 貓系 cat feline'),
     for (final package in _lalaWolfGirlPosePackagesWithSides)
