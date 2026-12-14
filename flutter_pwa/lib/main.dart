@@ -1381,13 +1381,12 @@ class PromptCombination {
       );
 }
 
-/// A locally stored original-character profile.  Its [name] is deliberately
-/// interface-only: applying a profile restores fixed appearance choices, but
-/// never emits the profile name as a model prompt tag.
+/// A locally stored original-character profile and its optional English name.
 class OriginalCharacterPreset {
   OriginalCharacterPreset({
     required this.id,
     required this.name,
+    this.nameEn = '',
     required this.featureTagIds,
     required this.originalTraits,
     required this.featureExtraPositive,
@@ -1398,6 +1397,7 @@ class OriginalCharacterPreset {
 
   final String id;
   final String name;
+  final String nameEn;
   final List<String> featureTagIds;
   final String originalTraits;
   final String featureExtraPositive;
@@ -1408,6 +1408,7 @@ class OriginalCharacterPreset {
   Map<String, dynamic> toJson() => {
         'id': id,
         'name': name,
+        'nameEn': nameEn,
         'featureTagIds': featureTagIds,
         'originalTraits': originalTraits,
         'featureExtraPositive': featureExtraPositive,
@@ -1424,6 +1425,7 @@ class OriginalCharacterPreset {
     return OriginalCharacterPreset(
       id: '${json['id'] ?? ''}',
       name: '${json['name'] ?? '未命名原創角色'}',
+      nameEn: '${json['nameEn'] ?? ''}',
       featureTagIds:
           (json['featureTagIds'] as List? ?? []).map((id) => '$id').toList(),
       originalTraits: '${json['originalTraits'] ?? ''}',
@@ -10564,6 +10566,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
         OriginalCharacterPreset(
           id: _qiernaPresetId,
           name: '琪爾娜',
+          nameEn: 'Qierna',
           featureTagIds: const [
             'catalog_face_cat_ears',
             'catalog_trait_cat_tail',
@@ -15914,6 +15917,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
       _originalCharacterPresets[index] = OriginalCharacterPreset(
         id: preset.id,
         name: preset.name,
+        nameEn: preset.nameEn,
         featureTagIds: ids.toList(),
         originalTraits: originalTraits,
         featureExtraPositive: featureExtra,
@@ -17159,7 +17163,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
   }
 
   List<String> _characterTokensForSlot(PersonSlot slot, int index) {
-    if (!slot.detailed) return [];
+    if (slot.mode == '不需細節') return [];
     if (slot.mode == '動漫角色') {
       final character = _characterForNew(slot);
       if (character == null) return [];
@@ -17181,10 +17185,13 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
       ];
     }
     final own = <String>[];
+    final name = _originalCharacterPromptName(slot);
+    if (name.isNotEmpty && !_isRemovedCharacterTag(index, name)) own.add(name);
     if (_cleanTag(slot.originalAnimeTag).isNotEmpty &&
         !_isRemovedCharacterTag(index, slot.originalAnimeTag)) {
       own.add(_cleanTag(slot.originalAnimeTag));
     }
+    if (!slot.detailed) return own;
     own.addAll(_extraTags(slot.originalTraits)
         .where((tag) => !_isRemovedCharacterTag(index, tag)));
     return own;
@@ -17192,7 +17199,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
 
   List<_GeneratedOutputTag> _characterOutputTagsForSlot(
       PersonSlot slot, int index) {
-    if (!slot.detailed) return const <_GeneratedOutputTag>[];
+    if (slot.mode == '不需細節') return const <_GeneratedOutputTag>[];
     if (slot.mode == '動漫角色') {
       final character = _characterForNew(slot);
       if (character == null) return const <_GeneratedOutputTag>[];
@@ -17237,6 +17244,17 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
       return result;
     }
     final result = <_GeneratedOutputTag>[];
+    final name = _originalCharacterPromptName(slot);
+    if (name.isNotEmpty && !_isRemovedCharacterTag(index, name)) {
+      result.add(_GeneratedOutputTag(
+        zh: slot.originalCharacterZh.trim().isEmpty
+            ? name
+            : slot.originalCharacterZh.trim(),
+        en: name,
+        personIndex: index,
+        characterTag: true,
+      ));
+    }
     final animeTag = _cleanTag(slot.originalAnimeTag);
     if (animeTag.isNotEmpty && !_isRemovedCharacterTag(index, animeTag)) {
       result.add(_GeneratedOutputTag(
@@ -17248,6 +17266,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
         characterTag: true,
       ));
     }
+    if (!slot.detailed) return result;
     for (final trait in _extraTags(slot.originalTraits)) {
       final english = _positiveEnglishTag(trait);
       if (_isRemovedCharacterTag(index, english)) continue;
@@ -17261,8 +17280,18 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
     return result;
   }
 
+  String _originalCharacterPromptName(PersonSlot slot) {
+    for (final value in [slot.originalCharacterTag, slot.originalCharacterEn]) {
+      if (_cleanTag(value).isNotEmpty) return _cleanTag(value);
+    }
+    // Previously saved built-in presets did not store an English name.
+    if (slot.originalCharacterPresetId == _qiernaPresetId) return 'Qierna';
+    // Preserve names in older user profiles until an English name is supplied.
+    return _cleanTag(slot.originalCharacterZh);
+  }
+
   List<String> _characterChineseForSlot(PersonSlot slot, int index) {
-    if (!slot.detailed) return ['此角色不設定細節'];
+    if (slot.mode == '不需細節') return ['此角色不設定細節'];
     if (slot.mode == '動漫角色' && _characterForNew(slot) == null) {
       return ['尚未選擇動漫角色'];
     }
@@ -17991,43 +18020,6 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
         .toList();
   }
 
-  List<String> get _positiveTokens {
-    final tokens = <String>[
-      ..._selectedTags
-          .where((tag) => _isSceneVisualPromptGroup(tag.group))
-          .map((tag) => tag.en),
-      ..._customSceneOutputTags().map((tag) => tag.en),
-      for (final slot in _personSlots) _singlePersonToken(slot),
-    ];
-    for (var index = 0; index < _personSlots.length; index++) {
-      tokens.addAll(_characterTokensForSlot(_personSlots[index], index));
-      tokens.addAll(_personPromptTags(index).map((tag) => tag.en));
-    }
-    tokens.addAll(
-      _selectedTags
-          .where((tag) =>
-              !_isSceneVisualPromptGroup(tag.group) &&
-              !_isSharedActionGroup(tag.group) &&
-              !_activeAdultPosePackageTagIds.contains(tag.id))
-          .map((tag) => tag.en),
-    );
-    tokens.addAll(_extraTags(_extraPositive.text).map(_positiveEnglishTag));
-    tokens.addAll(_extraTags(_preprompt.text));
-    tokens.addAll(
-      _selectedTags
-          .where((tag) =>
-              _isSharedActionGroup(tag.group) ||
-              _activeAdultPosePackageTagIds.contains(tag.id))
-          .map((tag) => tag.en),
-    );
-    tokens.addAll(_sharedPoseExtraOutputTags().map((tag) => tag.en));
-    final seen = <String>{};
-    return tokens
-        .map(_moderationSafePromptTag)
-        .where((token) => token.isNotEmpty && seen.add(token.toLowerCase()))
-        .toList();
-  }
-
   List<String> get _sharedPositiveTokens => <String>[
         ..._selectedTags
             .where((tag) =>
@@ -18092,10 +18084,14 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
       output.add(block);
     }
 
+    final withoutPersonalContent = <PersonSlot>[];
     for (var index = 0; index < _personSlots.length; index++) {
       final slot = _personSlots[index];
       final personal = personalBySlot[index];
-      if (personal.isEmpty) continue;
+      if (personal.isEmpty) {
+        withoutPersonalContent.add(slot);
+        continue;
+      }
       final personToken = _singlePersonToken(slot);
 
       // The character's own gender token belongs inside its core block whenever
@@ -18237,6 +18233,8 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
             .where((value) => value.isNotEmpty),
       );
     }
+    output.addAll(_peopleTokensForSlots(withoutPersonalContent,
+        fallbackToOnePerson: false));
     final sharedTokens = <String>[];
     addSharedTokens(_sharedPositiveTokens, sharedTokens);
     // Interaction / shared-pose tags must come after every person's own
@@ -18254,18 +18252,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
     return output.join(',\n');
   }
 
-  String get _positiveText {
-    final hasGroupedPersonContent = _personSlots.asMap().entries.any((entry) {
-      final index = entry.key;
-      final slot = entry.value;
-      return slot.detailed ||
-          _characterOutputTagsForSlot(slot, index).isNotEmpty ||
-          _personScopedPromptTags(index).isNotEmpty;
-    });
-    return hasGroupedPersonContent
-        ? _groupedPositiveText()
-        : _positiveTokens.join(', ');
-  }
+  String get _positiveText => _groupedPositiveText();
 
   String get _positiveZh {
     final tokens = <String>[_peopleZhNew()];
@@ -21590,6 +21577,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
             _clearPersonSearchController(personIndex, 'original-anime-zh');
             _clearPersonSearchController(personIndex, 'original-anime-en');
             _clearPersonSearchController(personIndex, 'original-preset-name');
+            _clearPersonSearchController(personIndex, 'original-character-en');
             _clearPersonSearchController(personIndex, 'original-traits');
           }
           break;
@@ -22860,6 +22848,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
       final slot = _personSlots[slotIndex];
       _resetCharacterFeatureSelections(slotIndex, _characterForNew(slot));
       slot.mode = '動漫角色';
+      slot.detailed = true;
       slot.characterId = imported.first.id;
       slot.animeTag = imported.first.animeTag;
       _removedCharacterTags.remove(slotIndex);
@@ -23010,6 +22999,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
       _resetCharacterFeatureSelections(slotIndex, _characterForNew(slot));
       slot.characterId = character.id;
       slot.mode = '動漫角色';
+      slot.detailed = true;
       slot.animeTag = character.animeTag;
       slot.animeQuery = '';
       slot.query = '';
@@ -23074,6 +23064,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
         ..originalCharacterPresetId = ''
         ..originalOutfitVariant = '';
       _clearPersonSearchController(index, 'original-preset-name');
+      _clearPersonSearchController(index, 'original-character-en');
       _clearPersonSearchController(index, 'original-outfit-variant');
       _persist();
     });
@@ -23150,7 +23141,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
         ..query = ''
         ..originalCharacterPresetId = preset.id
         ..originalCharacterZh = preset.name
-        ..originalCharacterEn = ''
+        ..originalCharacterEn = preset.nameEn
         ..originalCharacterTag = ''
         ..originalTraits = preset.originalTraits
         ..featureExtraPositive = preset.featureExtraPositive
@@ -23167,6 +23158,8 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
       _personSearchController(index, 'original-traits', slot.originalTraits);
       _personSearchController(
           index, 'original-preset-name', slot.originalCharacterZh);
+      _personSearchController(
+          index, 'original-character-en', slot.originalCharacterEn);
       _personSearchController(
           index, 'feature-extra-positive', slot.featureExtraPositive);
       _persist();
@@ -23189,6 +23182,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
       final preset = OriginalCharacterPreset(
         id: id,
         name: name,
+        nameEn: _cleanTag(slot.originalCharacterEn),
         featureTagIds: _originalCharacterFeatureTagIds(index).toList(),
         originalTraits: slot.originalTraits,
         featureExtraPositive: slot.featureExtraPositive,
@@ -23204,9 +23198,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
       }
       slot
         ..originalCharacterPresetId = id
-        ..originalCharacterZh = name
-        ..originalCharacterEn = ''
-        ..originalCharacterTag = '';
+        ..originalCharacterZh = name;
       _persist();
     });
   }
@@ -23292,7 +23284,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
           ),
           const SizedBox(height: 4),
           const Text(
-            '選取後會恢復已儲存的原創角色固定特徵；名稱只供清單辨識，不會輸出為提示詞。',
+            '選取後會恢復已儲存的角色名稱與固定特徵，並加入人物提示詞。',
             style: TextStyle(fontSize: 12),
           ),
           if (presets.isEmpty) ...[
@@ -23507,6 +23499,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
               _resetCharacterFeatureSelections(
                   targetIndex, _characterForNew(target));
               target.mode = '動漫角色';
+              target.detailed = true;
               target.characterId = character.id;
               target.animeTag = character.animeTag;
               _removedCharacterTags.remove(targetIndex);
@@ -33002,10 +32995,27 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
                             'original-preset-name',
                             slot.originalCharacterZh,
                           ),
-                          labelText: '原創角色名稱（僅供清單辨識）',
-                          helperText: '此名稱不會加入英文或中文提示詞；可直接在此步驟保存固定特徵。',
+                          labelText: '原創角色名稱',
+                          helperText: '角色名稱會加入提示詞；可填寫英文名稱以便英文輸出。',
                           onChanged: (value) {
                             slot.originalCharacterZh = value;
+                            slot.originalCharacterPresetId = '';
+                            _persist();
+                            if (mounted) setState(() {});
+                          },
+                        ),
+                        const SizedBox(height: 8),
+                        _manualInputField(
+                          controller: _personSearchController(
+                            index,
+                            'original-character-en',
+                            slot.originalCharacterEn,
+                          ),
+                          labelText: 'Original character name (English)',
+                          helperText: '留白時使用上方角色名稱。',
+                          onChanged: (value) {
+                            slot.originalCharacterEn = value;
+                            slot.originalCharacterTag = '';
                             slot.originalCharacterPresetId = '';
                             _persist();
                             if (mounted) setState(() {});
