@@ -1,3 +1,5 @@
+part 'date_a_live_characters.dart';
+
 class CatalogTagData {
   const CatalogTagData({
     required this.id,
@@ -4969,6 +4971,7 @@ final saaModelNameVerifiedCharacters = <CatalogCharacter>[
 ];
 
 final catalogCharacters = <CatalogCharacter>[
+  ...dateALiveCharacters,
   CatalogCharacter(
     id: 'to_love_ru_lala',
     animeZh: '出包王女',

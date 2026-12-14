@@ -4,6 +4,14 @@ import 'catalog_data.dart';
 /// existing saved selections and object-interaction actions remain compatible;
 /// the UI classifies them through their stable ID prefixes.
 const objectCatalogTags = <CatalogTagData>[
+  CatalogTagData(
+    id: 'object_yoshinon_puppet',
+    group: '物件',
+    zh: '四糸奈・白兔手偶',
+    en: 'yoshinon, white rabbit hand puppet, rabbit-shaped hand puppet, soft white plush fabric, long upright rabbit ears, pale pink inner rabbit ears, one black button eye, black eyepatch covering one eye of the puppet, stitched cross on eyepatch, wide smiling puppet mouth, pink inner mouth, playful rabbit expression, orange decorative collar, white rabbit paws with pink paw pads, charming stuffed rabbit design, puppet worn over one hand, detailed puppet face, distinct puppet features',
+    order: 4,
+    support: 'description',
+  ),
   // 家具／室內（14）
   CatalogTagData(
       id: 'obj_furniture_armchair',
