@@ -43,11 +43,12 @@ final dateALiveCharacters = <CatalogCharacter>[
     ['髮夾', 'hairclip'],
   ]),
   _dateALiveCharacter('kotori', '五河琴里', 'Kotori Itsuka', 'itsuka kotori', [
-    ['珊瑚紅長髮', 'long coral red hair'],
+    ['紅髮', 'red hair'],
     ['雙馬尾', 'twintails'],
     ['紅色眼睛', 'red eyes'],
-    ['髮帶', 'hair ribbons'],
+    ['髮帶', 'hair ribbon'],
     ['呆毛', 'ahoge'],
+    ['極長髮', 'very long hair'],
   ]),
   _dateALiveCharacter(
       'yoshino', '四糸乃', 'Yoshino Himekawa', 'yoshino (date a live)', [

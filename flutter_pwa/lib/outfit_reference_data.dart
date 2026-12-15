@@ -240,6 +240,29 @@ class OutfitReferencePresetData {
 
 const outfitReferencePresets = <OutfitReferencePresetData>[
   OutfitReferencePresetData(
+    id: 'date_a_live_kotori_elohim_gibor',
+    category: '約會大作戰・角色服裝',
+    name: '五河琴里・神威靈裝五番 · Kotori Astral Dress',
+    palette: '白、深紅、黑、金與淡粉',
+    description: '白與深紅的和風靈裝，含寬大振袖、黑色腰帶、頭飾與紅色鞋履。',
+    pieces: [],
+    ownerCharacterTags: ['itsuka kotori'],
+    ownerCharacterLabel: '五河琴里',
+    unifiedPhraseZh: '五河琴里・神威靈裝五番',
+    unifiedPhraseEn: 'kotori itsuka astral dress, date a live, elohim gibor, official spirit outfit, white Japanese-inspired spirit dress, white and deep crimson red color scheme, black decorative accents, traditional fantasy ceremonial outfit, white off-shoulder upper garment, exposed shoulders, wide open neckline, white overlapping fabric across chest, delicate black and red edging along neckline, simple fitted white upper bodice, smooth white fabric across chest, minimal chest decorations, extremely wide white furisode sleeves, oversized flowing sleeves, enormous hanging sleeve panels, dramatic loose sleeves, extended white fabric flowing from both arms, deep crimson red inner sleeve lining, black and red sleeve edging, soft layered fabric, wide open sleeve ends, wide black obi-style waist sash, deep crimson red waist wrap, black fabric crossing around waist, large black ribbon-like sash panels hanging down from waist, two large flat circular black ornaments hanging symmetrically from front waist, thick golden concentric ring patterns on both circular ornaments, red decorative fabric beneath waist ornaments, long black and red hanging waist ribbons, white flowing layered lower garment, open-front white kimono skirt, two large separated white front skirt panels, visible legs between front skirt panels, long white fabric extending outward from waist, wide flowing side panels, deep crimson red inner fabric layers, soft pale pink underside, dramatic billowing white skirt panels, irregular pointed fabric ends, golden decorative details near fabric edges, long flowing ceremonial fabric, large black hair ribbon bows on both sides of head, oversized black ribbon loops, long black ribbon tails, two smooth curved white horn-shaped hair ornaments, solid ivory white horn decorations, black and white contrasting head accessories, white decorative ankle wraps, white feather-like ankle ornaments, red traditional Japanese inspired footwear, red sandal straps, red and white footwear, detailed layered fabric, elaborate official costume design, flowing ceremonial garment',
+    unifiedPhraseSections: [
+      OutfitUnifiedPhraseSectionData(id: 'silhouette', zh: '靈裝整體風格', en: 'kotori itsuka astral dress, date a live, elohim gibor, official spirit outfit, white Japanese-inspired spirit dress, white and deep crimson red color scheme, black decorative accents, traditional fantasy ceremonial outfit'),
+      OutfitUnifiedPhraseSectionData(id: 'upper', zh: '露肩白色上衣', en: 'white off-shoulder upper garment, exposed shoulders, wide open neckline, white overlapping fabric across chest, delicate black and red edging along neckline, simple fitted white upper bodice, smooth white fabric across chest, minimal chest decorations'),
+      OutfitUnifiedPhraseSectionData(id: 'sleeves', zh: '白色寬振袖', en: 'extremely wide white furisode sleeves, oversized flowing sleeves, enormous hanging sleeve panels, dramatic loose sleeves, extended white fabric flowing from both arms, deep crimson red inner sleeve lining, black and red sleeve edging, soft layered fabric, wide open sleeve ends'),
+      OutfitUnifiedPhraseSectionData(id: 'waist', zh: '黑紅腰帶與金環腰飾', en: 'wide black obi-style waist sash, deep crimson red waist wrap, black fabric crossing around waist, large black ribbon-like sash panels hanging down from waist, two large flat circular black ornaments hanging symmetrically from front waist, thick golden concentric ring patterns on both circular ornaments, red decorative fabric beneath waist ornaments, long black and red hanging waist ribbons'),
+      OutfitUnifiedPhraseSectionData(id: 'lower', zh: '層疊白色和服裙', en: 'white flowing layered lower garment, open-front white kimono skirt, two large separated white front skirt panels, visible legs between front skirt panels, long white fabric extending outward from waist, wide flowing side panels, deep crimson red inner fabric layers, soft pale pink underside, dramatic billowing white skirt panels, irregular pointed fabric ends, golden decorative details near fabric edges, long flowing ceremonial fabric'),
+      OutfitUnifiedPhraseSectionData(id: 'headwear', zh: '黑蝴蝶結與白色角形頭飾', en: 'large black hair ribbon bows on both sides of head, oversized black ribbon loops, long black ribbon tails, two smooth curved white horn-shaped hair ornaments, solid ivory white horn decorations, black and white contrasting head accessories'),
+      OutfitUnifiedPhraseSectionData(id: 'legwear', zh: '白色腳踝綁帶與羽飾', en: 'white decorative ankle wraps, white feather-like ankle ornaments'),
+      OutfitUnifiedPhraseSectionData(id: 'footwear', zh: '紅白和風鞋履', en: 'red traditional Japanese inspired footwear, red sandal straps, red and white footwear'),
+      OutfitUnifiedPhraseSectionData(id: 'silhouette', zh: '靈裝整體風格', en: 'detailed layered fabric, elaborate official costume design, flowing ceremonial garment'),
+    ],
+  ),
+  OutfitReferencePresetData(
     id: 'date_a_live_yoshino_hermit',
     category: '約會大作戰・角色服裝',
     name: '四糸乃・隱居者兔耳靈裝 · Yoshino Hermit Astral Dress',
