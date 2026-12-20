@@ -240,6 +240,26 @@ class OutfitReferencePresetData {
 
 const outfitReferencePresets = <OutfitReferencePresetData>[
   OutfitReferencePresetData(
+    id: 'gift_ribbon_full_body_outfit',
+    category: '甜美／浪漫',
+    name: '禮物綁帶・全身緞帶服裝 · Full-body Gift Ribbon Outfit',
+    palette: '紅色',
+    description: '禮物緞帶由頭飾、上身、手臂、腰間延伸至下身與雙腳，各部位可分別隱藏。',
+    pieces: [],
+    unifiedPhraseZh: '禮物綁帶・全身緞帶服裝',
+    unifiedPhraseEn: 'gift ribbon outfit, gift-wrapped clothing, red satin ribbon hair bow, red ribbon headpiece, red satin ribbons crossing over the torso, red ribbon-wrapped bodice, red satin ribbons wrapped around the arms, red ribbon ties at the wrists, red ribbon waist sash, large red gift bow at the waist, red ribbon wrapping around the hips, overlapping red satin ribbons at the hips, red satin ribbons wrapped around the legs, red ribbon ties at the ankles, red satin ribbons wrapped around the feet, red ribbon ties at the feet',
+    unifiedPhraseSections: [
+      OutfitUnifiedPhraseSectionData(id: 'silhouette', zh: '禮物綁帶整體風格', en: 'gift ribbon outfit, gift-wrapped clothing'),
+      OutfitUnifiedPhraseSectionData(id: 'headwear', zh: '禮物緞帶頭飾', en: 'red satin ribbon hair bow, red ribbon headpiece'),
+      OutfitUnifiedPhraseSectionData(id: 'upper', zh: '上身禮物綁帶', en: 'red satin ribbons crossing over the torso, red ribbon-wrapped bodice'),
+      OutfitUnifiedPhraseSectionData(id: 'sleeves', zh: '手臂禮物綁帶', en: 'red satin ribbons wrapped around the arms, red ribbon ties at the wrists'),
+      OutfitUnifiedPhraseSectionData(id: 'waist', zh: '腰間緞帶與禮物蝴蝶結', en: 'red ribbon waist sash, large red gift bow at the waist'),
+      OutfitUnifiedPhraseSectionData(id: 'lower', zh: '下身禮物綁帶', en: 'red ribbon wrapping around the hips, overlapping red satin ribbons at the hips'),
+      OutfitUnifiedPhraseSectionData(id: 'legwear', zh: '腿部禮物綁帶', en: 'red satin ribbons wrapped around the legs, red ribbon ties at the ankles'),
+      OutfitUnifiedPhraseSectionData(id: 'footwear', zh: '腳部禮物綁帶', en: 'red satin ribbons wrapped around the feet, red ribbon ties at the feet'),
+    ],
+  ),
+  OutfitReferencePresetData(
     id: 'date_a_live_kotori_elohim_gibor',
     category: '約會大作戰・角色服裝',
     name: '五河琴里・神威靈裝五番 · Kotori Astral Dress',
