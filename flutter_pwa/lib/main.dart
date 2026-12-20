@@ -17185,8 +17185,6 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
       ];
     }
     final own = <String>[];
-    final name = _originalCharacterPromptName(slot);
-    if (name.isNotEmpty && !_isRemovedCharacterTag(index, name)) own.add(name);
     if (_cleanTag(slot.originalAnimeTag).isNotEmpty &&
         !_isRemovedCharacterTag(index, slot.originalAnimeTag)) {
       own.add(_cleanTag(slot.originalAnimeTag));
@@ -17244,17 +17242,6 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
       return result;
     }
     final result = <_GeneratedOutputTag>[];
-    final name = _originalCharacterPromptName(slot);
-    if (name.isNotEmpty && !_isRemovedCharacterTag(index, name)) {
-      result.add(_GeneratedOutputTag(
-        zh: slot.originalCharacterZh.trim().isEmpty
-            ? name
-            : slot.originalCharacterZh.trim(),
-        en: name,
-        personIndex: index,
-        characterTag: true,
-      ));
-    }
     final animeTag = _cleanTag(slot.originalAnimeTag);
     if (animeTag.isNotEmpty && !_isRemovedCharacterTag(index, animeTag)) {
       result.add(_GeneratedOutputTag(
@@ -17278,16 +17265,6 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
       ));
     }
     return result;
-  }
-
-  String _originalCharacterPromptName(PersonSlot slot) {
-    for (final value in [slot.originalCharacterTag, slot.originalCharacterEn]) {
-      if (_cleanTag(value).isNotEmpty) return _cleanTag(value);
-    }
-    // Previously saved built-in presets did not store an English name.
-    if (slot.originalCharacterPresetId == _qiernaPresetId) return 'Qierna';
-    // Preserve names in older user profiles until an English name is supplied.
-    return _cleanTag(slot.originalCharacterZh);
   }
 
   List<String> _characterChineseForSlot(PersonSlot slot, int index) {
@@ -23284,7 +23261,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
           ),
           const SizedBox(height: 4),
           const Text(
-            '選取後會恢復已儲存的角色名稱與固定特徵，並加入人物提示詞。',
+            '選取後會恢復已儲存的固定特徵；角色名稱只用於辨識，不加入提示詞。',
             style: TextStyle(fontSize: 12),
           ),
           if (presets.isEmpty) ...[
@@ -32996,7 +32973,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
                             slot.originalCharacterZh,
                           ),
                           labelText: '原創角色名稱',
-                          helperText: '角色名稱會加入提示詞；可填寫英文名稱以便英文輸出。',
+                          helperText: '名稱只用於辨識與儲存，不會加入提示詞。',
                           onChanged: (value) {
                             slot.originalCharacterZh = value;
                             slot.originalCharacterPresetId = '';
@@ -33012,7 +32989,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
                             slot.originalCharacterEn,
                           ),
                           labelText: 'Original character name (English)',
-                          helperText: '留白時使用上方角色名稱。',
+                          helperText: '英文名稱只用於辨識，不會加入提示詞。',
                           onChanged: (value) {
                             slot.originalCharacterEn = value;
                             slot.originalCharacterTag = '';

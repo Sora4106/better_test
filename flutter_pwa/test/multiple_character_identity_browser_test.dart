@@ -64,14 +64,20 @@ void main() {
 
     final text = await output();
     expect(text, contains('(1girl, yatogami tohka, date a live'));
-    expect(text.toLowerCase(), contains('(1girl, qierna'));
+    expect(text.toLowerCase(), isNot(contains('qierna')));
+    expect(text, contains('white catgirl'));
+    expect(text, contains('cat ears'));
+    expect(RegExp(r'\(1girl\b').allMatches(text).length, 2);
     expect(text, contains('1boy'));
     expect(text, contains('bedroom'));
     expect(text, isNot(contains('standing')));
     await tester.pumpWidget(const SizedBox.shrink());
     app.main();
     await enterImageWorkspace(tester);
-    expect((await output()).toLowerCase(), contains('(1girl, qierna'));
+    final restored = await output();
+    expect(restored.toLowerCase(), isNot(contains('qierna')));
+    expect(restored, contains('white catgirl'));
+    expect(RegExp(r'\(1girl\b').allMatches(restored).length, 2);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
