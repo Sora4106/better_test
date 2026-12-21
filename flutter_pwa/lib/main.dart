@@ -10671,6 +10671,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
   bool _imageNavigationOpen = false;
   bool _imageOutputOpen = false;
   bool _englishPromptPreviewOpen = false;
+  bool _groupPromptWithParentheses = true;
   int _globalSearchPersonIndex = 0;
   int _stepScrollTicket = 0;
   static const double _basePageBottomPadding = 24;
@@ -15303,6 +15304,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
   String _groupedClothingPromptBlock(
     Iterable<_GeneratedOutputTag> tags, {
     PersonSlot? weightSlot,
+    bool groupUnweighted = true,
   }) {
     final grouped = <String, List<String>>{};
     final seen = <String>{};
@@ -15326,7 +15328,8 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
           : ':${_boundedPromptWeight(weight).toStringAsFixed(2)}';
       // Preserve the compact historical output for global outfit descriptors
       // unless the user explicitly selects this block for local emphasis.
-      if (entry.key == _unscopedClothingWeightBlockKey && weight == null) {
+      if ((!groupUnweighted || entry.key == _unscopedClothingWeightBlockKey) &&
+          weight == null) {
         sections.add(values.map(_normalizeInlinePromptValue).join(', '));
       } else {
         sections.add(
@@ -15334,6 +15337,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
       }
     }
     if (sections.isEmpty) return '';
+    if (!groupUnweighted) return sections.join(', ');
     // A single enclosing outfit block keeps unscoped clothing descriptors and
     // manually entered clothing together with garment blocks. Existing inner
     // blocks retain their individual weights, when configured.
@@ -16378,6 +16382,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
       _cfg = '${data['cfg'] ?? '5.0'}';
       _clipSkip = '${data['clipSkip'] ?? '2'}';
       _showAdult = data['showAdult'] == true;
+      _groupPromptWithParentheses = data['groupPromptWithParentheses'] != false;
       _extraPositive.text = '${data['extraPositive'] ?? ''}';
       _customScene.text = '${data['customScene'] ?? ''}';
       _sharedPoseExtra.text = '${data['sharedPoseExtra'] ?? ''}';
@@ -16487,6 +16492,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
         'cfg': _cfg,
         'clipSkip': _clipSkip,
         'showAdult': _showAdult,
+        'groupPromptWithParentheses': _groupPromptWithParentheses,
         'extraPositive': _extraPositive.text,
         'customScene': _customScene.text,
         'sharedPoseExtra': _sharedPoseExtra.text,
@@ -16567,6 +16573,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
     _reversePromptAnalysis = const _ReversePromptAnalysis.empty();
     _negative.text = _defaultNegativeText;
     _preprompt.clear();
+    _groupPromptWithParentheses = true;
     _invalidateTagCaches();
   }
 
@@ -18042,6 +18049,16 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
         sceneTokens);
     if (sceneTokens.isNotEmpty) output.add(sceneTokens.join(', '));
 
+    // `solo` is derived from the current person count, never saved as a tag.
+    if (_personSlots.length == 1) {
+      output.add('solo');
+      usedShared.add('solo');
+    }
+    if (!_groupPromptWithParentheses) {
+      output.addAll(_peopleTokensForSlots(_personSlots,
+          fallbackToOnePerson: false));
+    }
+
     // Each detailed character owns its own `1girl` / `1boy` token inside that
     // person's block. Avoid an aggregate `2girls, 1boy` prefix: it can make
     // the model merge separate character traits into fewer people.
@@ -18051,7 +18068,8 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
       final personal = _deduplicatePromptOutputTags([
         ..._characterOutputTagsForSlot(slot, index),
         ..._personScopedPromptTags(index),
-      ]);
+      ]).where((tag) =>
+          _personSlots.length != 1 || _englishTagKey(tag.en) != 'solo').toList();
       personalBySlot.add(personal);
     }
 
@@ -18066,7 +18084,37 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
       final slot = _personSlots[index];
       final personal = personalBySlot[index];
       if (personal.isEmpty) {
-        withoutPersonalContent.add(slot);
+        if (_groupPromptWithParentheses) withoutPersonalContent.add(slot);
+        continue;
+      }
+      if (!_groupPromptWithParentheses) {
+        final hair = personal.where((tag) => _isHairPromptOutputTag(index, tag));
+        final character = personal.where((tag) =>
+            _isCharacterWeightOutputTag(tag) &&
+            !_isHairPromptOutputTag(index, tag));
+        final clothing = personal.where(_isClothingWeightOutputTag);
+        final actions = personal.where((tag) =>
+            !_isCharacterWeightOutputTag(tag) &&
+            !_isClothingWeightOutputTag(tag) &&
+            !_isHairPromptOutputTag(index, tag));
+        final segments = <String>[
+          _inlinePromptTags(character),
+          slot.hairPromptWeightEnabled
+              ? _promptTagBlock(hair, weight: slot.hairPromptWeight)
+              : _inlinePromptTags(hair),
+          _groupedClothingPromptBlock(clothing,
+              weightSlot: slot, groupUnweighted: false),
+          _inlinePromptTags(actions),
+        ].where((value) => value.isNotEmpty).toList();
+        if (segments.isNotEmpty) {
+          final body = segments.join(', ');
+          addPersonBlock(slot.promptWeightEnabled
+              ? '($body:${_boundedPromptWeight(slot.personPromptWeight).toStringAsFixed(2)})'
+              : body);
+        }
+        usedShared.addAll(personal
+            .map((tag) => _outputTagEnglish(tag).toLowerCase())
+            .where((value) => value.isNotEmpty));
         continue;
       }
       final personToken = _singlePersonToken(slot);
@@ -21945,6 +21993,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
       _cfg = '${data['cfg'] ?? _cfg}';
       _clipSkip = '${data['clipSkip'] ?? _clipSkip}';
       _showAdult = data['showAdult'] == true;
+      _groupPromptWithParentheses = data['groupPromptWithParentheses'] != false;
       _extraPositive.text = '${data['extraPositive'] ?? ''}';
       _customScene.text = '${data['customScene'] ?? ''}';
       _collectUnknownExtraPositiveTags();
@@ -34694,6 +34743,17 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
               ),
             ),
             const SizedBox(height: 12),
+            SwitchListTile(
+              key: const ValueKey('prompt-group-parentheses'),
+              contentPadding: EdgeInsets.zero,
+              title: const Text('人物與服裝分組括號 · Group with parentheses'),
+              subtitle: const Text('關閉時以總人數輸出，權重及標籤本身需要的括號會保留。'),
+              value: _groupPromptWithParentheses,
+              onChanged: (value) => setState(() {
+                _groupPromptWithParentheses = value;
+                _persist();
+              }),
+            ),
             _chineseOutputField(),
             const SizedBox(height: 12),
             ExpansionTile(
