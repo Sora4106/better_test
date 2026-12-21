@@ -15,6 +15,7 @@ import 'attached_outfit_reference_data.dart'
 import 'attached_standalone_tag_data.dart';
 import 'catalog_data.dart';
 import 'cat_angel_pose_data.dart';
+import 'character_count_tags.dart';
 import 'clothing_part_glyph.dart';
 import 'clothing_taxonomy.dart';
 import 'elsword_job_outfit_data.dart';
@@ -16620,9 +16621,9 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
     final male = people.where((slot) => slot.gender == '男性').length;
     final other = people.length - female - male;
     final result = <String>[];
-    if (female > 0) result.add(female == 1 ? '1girl' : '${female}girls');
-    if (male > 0) result.add(male == 1 ? '1boy' : '${male}boys');
-    if (other > 0) result.add(other == 1 ? '1other' : '${other}others');
+    if (female > 0) result.add(characterCountTag(female, 'girl', 'girls'));
+    if (male > 0) result.add(characterCountTag(male, 'boy', 'boys'));
+    if (other > 0) result.add(characterCountTag(other, 'other', 'others'));
     return result.isEmpty && fallbackToOnePerson ? ['1person'] : result;
   }
 
@@ -18049,11 +18050,15 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
         sceneTokens);
     if (sceneTokens.isNotEmpty) output.add(sceneTokens.join(', '));
 
-    // `solo` is derived from the current person count, never saved as a tag.
-    if (_personSlots.length == 1) {
-      output.add('solo');
-      usedShared.add('solo');
-    }
+    // Composition tags are derived from the current slots, not saved choices.
+    final girls = _personSlots.where((slot) => slot.gender == '女性').length;
+    final boys = _personSlots.where((slot) => slot.gender == '男性').length;
+    final automaticPeopleTags = characterCompositionTags(
+      girls: girls,
+      boys: boys,
+      others: _personSlots.length - girls - boys,
+    ).toSet();
+    addSharedTokens(automaticPeopleTags, output);
     if (!_groupPromptWithParentheses) {
       output.addAll(_peopleTokensForSlots(_personSlots,
           fallbackToOnePerson: false));
@@ -18068,8 +18073,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
       final personal = _deduplicatePromptOutputTags([
         ..._characterOutputTagsForSlot(slot, index),
         ..._personScopedPromptTags(index),
-      ]).where((tag) =>
-          _personSlots.length != 1 || _englishTagKey(tag.en) != 'solo').toList();
+      ]).where((tag) => !automaticPeopleTags.contains(_englishTagKey(tag.en))).toList();
       personalBySlot.add(personal);
     }
 
@@ -20262,6 +20266,9 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
   }
 
   String _reverseExtraKey(String value) {
+    if (isOpenEndedCharacterCountTag(value)) {
+      return value.toLowerCase().replaceAll(RegExp(r'[\s_]'), '');
+    }
     final englishKey = _englishTagKey(value);
     return englishKey.isEmpty ? _cleanTag(value).toLowerCase() : englishKey;
   }
@@ -20345,6 +20352,9 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
   /// of the source should be inspected, so nested `1girl` labels inside a
   /// person's own block do not accidentally get counted a second time.
   List<String> _reverseDeclaredPersonGenders(Iterable<String> tokens) {
+    // A `6+` tag is not an exact count. Leave all count labels for the user
+    // to resolve rather than silently restoring the wrong number of people.
+    if (tokens.any(isOpenEndedCharacterCountTag)) return <String>[];
     final genders = <String>[];
     for (final token in tokens) {
       final match = RegExp(
@@ -20512,8 +20522,11 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
 
     // Identity is checked before regular tags so model-specific character and
     // source names can never be swallowed by a similarly named generic tag.
+    final hasOpenEndedCount = tokens.any(isOpenEndedCharacterCountTag);
     for (var index = 0; index < tokens.length; index++) {
       final token = tokens[index];
+      if (isOpenEndedCharacterCountTag(token) ||
+          (hasOpenEndedCount && isExactCharacterCountTag(token))) continue;
       final character = _reverseCharacterForToken(token);
       final animeTag = _reverseAnimeForToken(token);
       if (character != null) {
@@ -20536,6 +20549,8 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
           .compareTo(_englishTagKey(tokens[left]).length));
     for (final index in exactOrder) {
       if (resolved.contains(index)) continue;
+      if (isOpenEndedCharacterCountTag(tokens[index]) ||
+          (hasOpenEndedCount && isExactCharacterCountTag(tokens[index]))) continue;
       final exact = _reverseExactTagCandidates(tokens[index]);
       if (exact.isEmpty) continue;
       recognized.addAll(exact);
@@ -20548,9 +20563,12 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
     for (var index = 0; index < tokens.length; index++) {
       if (resolved.contains(index)) continue;
       final token = tokens[index];
-      if (RegExp(r'^\d+\s*(girls?|boys?|people?|persons?)$',
-              caseSensitive: false)
-          .hasMatch(_englishTagKey(token))) {
+      if (isOpenEndedCharacterCountTag(token)) {
+        unknown.add(token);
+        continue;
+      }
+      if (isExactCharacterCountTag(token)) {
+        if (hasOpenEndedCount) unknown.add(token);
         continue;
       }
       final tags = _reverseTagCandidates(token);
@@ -21023,6 +21041,12 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
       var targetPeopleCount = declaredGenders.isEmpty
           ? analysis.people.length
           : declaredGenders.length;
+      if (analysis.tokens.any(isOpenEndedCharacterCountTag) &&
+          importedPeopleCount == null) {
+        // `6+` does not tell us the exact count; keep existing people until
+        // the user decides how many are actually present.
+        targetPeopleCount = max(targetPeopleCount, _personSlots.length);
+      }
       if (analysis.people.length > targetPeopleCount) {
         targetPeopleCount = analysis.people.length;
       }
@@ -21361,6 +21385,9 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
               '選擇人物後點標籤即可加入；共用場景與鏡頭仍加入共用區。點 X 只移除分析結果。',
               style: TextStyle(fontSize: 12, color: tone.onSurfaceVariant),
             ),
+            if (analysis.tokens.any(isOpenEndedCharacterCountTag))
+              const Text('「6+」表示至少六人，無法判定確切人數；請手動設定人物數量。',
+                  style: TextStyle(fontSize: 12)),
             const SizedBox(height: 8),
             DropdownButtonFormField<int>(
               key: const ValueKey('reverse-target-person'),
