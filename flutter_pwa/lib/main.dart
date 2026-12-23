@@ -29,6 +29,9 @@ import 'unified_color_palette.dart';
 import 'object_catalog_data.dart';
 import 'package_keyword_search.dart';
 import 'prompt_punctuation.dart';
+import 'prompt_backup_codec.dart';
+import 'prompt_model_profiles.dart';
+import 'prompt_sort_engine.dart';
 import 'prompt_package_data.dart';
 import 'sleep_divine_pose_data.dart';
 
@@ -10650,6 +10653,10 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
   final TextEditingController _preprompt = TextEditingController(
     text: 'masterpiece, best quality, newest, absurdres, highres',
   );
+  final TextEditingController _sortBlockedTags = TextEditingController();
+  final TextEditingController _sortLockedGroups = TextEditingController();
+  final Map<String, String> _sortBlockedByModel = <String, String>{};
+  Map<String, PromptTagMetadata>? _sortMetadataCache;
   Timer? _searchDebounce;
   Timer? _poseExtraDebounce;
   Timer? _pickerSearchDebounce;
@@ -10673,6 +10680,11 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
   bool _imageOutputOpen = false;
   bool _englishPromptPreviewOpen = false;
   bool _groupPromptWithParentheses = true;
+  bool _autoSortPrompt = false;
+  bool _promptOrganizerOpen = false;
+  bool _preservePromptOrder = false;
+  String _promptSortMode = 'general';
+  String _promptSortModel = 'wai_v17';
   int _globalSearchPersonIndex = 0;
   int _stepScrollTicket = 0;
   static const double _basePageBottomPadding = 24;
@@ -11390,6 +11402,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
 
   void _invalidateTagCaches() {
     _allTagsCache = null;
+    _sortMetadataCache = null;
     _tagByIdCache = null;
     _tagByEnglishCache = null;
     _tagsByGroupCache = null;
@@ -15569,6 +15582,8 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
     _reversePrompt.dispose();
     _negative.dispose();
     _preprompt.dispose();
+    _sortBlockedTags.dispose();
+    _sortLockedGroups.dispose();
     _pageScrollController.dispose();
     for (final controller in _personSearchControllers.values) {
       controller.dispose();
@@ -16384,6 +16399,17 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
       _clipSkip = '${data['clipSkip'] ?? '2'}';
       _showAdult = data['showAdult'] == true;
       _groupPromptWithParentheses = data['groupPromptWithParentheses'] != false;
+      _autoSortPrompt = data['autoSortPrompt'] == true;
+      _preservePromptOrder = data['preservePromptOrder'] == true;
+      _promptSortMode = const {'general', 'clothing', 'composition'}.contains(data['promptSortMode']) ? data['promptSortMode'] as String : 'general';
+      _promptSortModel = promptModelProfiles.any((profile) => profile.id == data['promptSortModel']) ? data['promptSortModel'] as String : 'wai_v17';
+      _sortBlockedTags.text = '${data['sortBlockedTags'] ?? ''}';
+      _sortBlockedByModel.clear();
+      if (data['sortBlockedByModel'] is Map) {
+        (data['sortBlockedByModel'] as Map).forEach((key, value) => _sortBlockedByModel['$key'] = '$value');
+      }
+      _sortBlockedTags.text = _sortBlockedByModel[_promptSortModel] ?? _sortBlockedTags.text;
+      _sortLockedGroups.text = '${data['sortLockedGroups'] ?? ''}';
       _extraPositive.text = '${data['extraPositive'] ?? ''}';
       _customScene.text = '${data['customScene'] ?? ''}';
       _sharedPoseExtra.text = '${data['sharedPoseExtra'] ?? ''}';
@@ -16494,6 +16520,13 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
         'clipSkip': _clipSkip,
         'showAdult': _showAdult,
         'groupPromptWithParentheses': _groupPromptWithParentheses,
+        'autoSortPrompt': _autoSortPrompt,
+        'preservePromptOrder': _preservePromptOrder,
+        'promptSortMode': _promptSortMode,
+        'promptSortModel': _promptSortModel,
+        'sortBlockedTags': _sortBlockedTags.text,
+        'sortBlockedByModel': {..._sortBlockedByModel, _promptSortModel: _sortBlockedTags.text},
+        'sortLockedGroups': _sortLockedGroups.text,
         'extraPositive': _extraPositive.text,
         'customScene': _customScene.text,
         'sharedPoseExtra': _sharedPoseExtra.text,
@@ -16513,27 +16546,10 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
   /// A portable snapshot intentionally stores selected tag IDs and scoped
   /// manual text separately.  This preserves the exact picker state without
   /// needing to re-parse the generated English prompt during import.
-  Map<String, dynamic> _fullStateBackup() => {
-        'backupFormat': 'betterwaifu-full-state',
-        'schemaVersion': 3,
-        'createdAt': DateTime.now().toIso8601String(),
-        'state': _snapshot(),
-      };
+  Map<String, dynamic> _fullStateBackup() => encodePromptBackup(_snapshot());
 
-  Map<String, dynamic>? _stateFromBackup(dynamic decoded) {
-    if (decoded is! Map) return null;
-    final root = Map<String, dynamic>.from(decoded);
-    final wrappedState = root['state'];
-    if (root['backupFormat'] == 'betterwaifu-full-state' &&
-        wrappedState is Map) {
-      return Map<String, dynamic>.from(wrappedState);
-    }
-    // Read backups exported by versions before the full-state wrapper.
-    if (root.containsKey('selectedIds') || root.containsKey('personSlots')) {
-      return root;
-    }
-    return null;
-  }
+  Map<String, dynamic>? _stateFromBackup(dynamic decoded) =>
+      decodePromptBackup(decoded);
 
   void _clearInMemoryStateForFullRestore() {
     _selectedIds.clear();
@@ -16575,6 +16591,13 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
     _negative.text = _defaultNegativeText;
     _preprompt.clear();
     _groupPromptWithParentheses = true;
+    _autoSortPrompt = false;
+    _preservePromptOrder = false;
+    _promptSortMode = 'general';
+    _promptSortModel = 'wai_v17';
+    _sortBlockedTags.clear();
+    _sortBlockedByModel.clear();
+    _sortLockedGroups.clear();
     _invalidateTagCaches();
   }
 
@@ -18281,7 +18304,88 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
     return output.join(',\n');
   }
 
-  String get _positiveText => _groupedPositiveText();
+  PromptModelProfile get _activeSortProfile => promptModelProfiles.firstWhere(
+        (profile) => profile.id == _promptSortModel,
+        orElse: () => promptModelProfiles.first,
+      );
+
+  Map<String, PromptTagMetadata> _sortMetadata() {
+    final result = <String, PromptTagMetadata>{...? _sortMetadataCache};
+    final ambiguous = <String>{};
+    void add(String value, String category, {String? group}) {
+      final key = value.trim().toLowerCase();
+      if (key.isEmpty || ambiguous.contains(key)) return;
+      final old = result[key];
+      if (old != null && old.category != category) {
+        result[key] = const PromptTagMetadata(category: 'uncategorized', group: '__ambiguous__');
+        ambiguous.add(key);
+      } else {
+        result[key] = PromptTagMetadata(category: category, group: group);
+      }
+    }
+    if (_sortMetadataCache == null) {
+    for (final tag in _allTags) {
+      final group = tag.group;
+      String category;
+      if (group.contains('品質')) {
+        category = 'quality';
+      } else if (_isClothingOrEquipmentTag(tag)) {
+        category = 'clothing';
+      } else if (group.contains('表情') || group.contains('視線') || group.contains('眼神')) {
+        category = 'expression';
+      } else if (group.contains('鏡頭') || group == '畫面') {
+        category = 'camera';
+      } else if (group.contains('光影') || group.contains('光線') || group.contains('照明')) {
+        category = 'lighting';
+      } else if (group.contains('場景') || group.contains('室內') || group.contains('戶外') || group.contains('背景')) {
+        category = 'background';
+      } else if (group.contains('姿勢') || group.contains('動作') || _isSharedActionGroup(group)) {
+        category = 'pose';
+      } else if (_characterWeightGroups.contains(group) || group.contains('髮') || group.contains('身體') || group.contains('臉部')) {
+        category = 'appearance';
+      } else {
+        continue;
+      }
+      add(_canonicalModelTag(tag.en, escapeParentheses: false), category, group: group);
+    }
+    for (final character in _allCharacters) {
+      add(_characterPromptTagWithoutEmbeddedSource(character), 'identity');
+      add(_canonicalModelTag(character.animeTag, escapeParentheses: false), 'identity');
+    }
+    _sortMetadataCache = Map<String, PromptTagMetadata>.from(result);
+    }
+    // Composed garment and scoped manual phrases don't appear verbatim in the
+    // base catalogue. Classify only where the existing renderer knows ownership.
+    for (var index = 0; index < _personSlots.length; index++) {
+      for (final tag in _personScopedPromptTags(index)) {
+        final category = _isClothingWeightOutputTag(tag)
+            ? 'clothing'
+            : _isCharacterWeightOutputTag(tag) || _isHairPromptOutputTag(index, tag)
+                ? 'appearance' : 'pose';
+        final key = _outputTagEnglish(tag).trim().toLowerCase();
+        if (!result.containsKey(key) && key.isNotEmpty) {
+          result[key] = PromptTagMetadata(category: category, group: tag.clothingBlockKey);
+        }
+      }
+    }
+    return result;
+  }
+
+  PromptSortResult _organizedPrompt(String original) => organizePrompt(
+        original,
+        profile: _activeSortProfile,
+        mode: _promptSortMode,
+        metadata: _sortMetadata(),
+        blockedTags: _sortBlockedTags.text.split(RegExp(r'[,，\n]')),
+        lockedTags: _sortLockedGroups.text.split('\n').map((s) => s.trim()).where((s) => s.isNotEmpty).toSet(),
+        preserveOrder: _preservePromptOrder,
+        unsafeUngroupedMultiplePeople: !_groupPromptWithParentheses && _personSlots.length > 1,
+      );
+
+  String get _positiveText {
+    final original = _groupedPositiveText();
+    return _autoSortPrompt ? _organizedPrompt(original).text : original;
+  }
 
   String get _positiveZh {
     final tokens = <String>[_peopleZhNew()];
@@ -22021,6 +22125,17 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
       _clipSkip = '${data['clipSkip'] ?? _clipSkip}';
       _showAdult = data['showAdult'] == true;
       _groupPromptWithParentheses = data['groupPromptWithParentheses'] != false;
+      _autoSortPrompt = data['autoSortPrompt'] == true;
+      _preservePromptOrder = data['preservePromptOrder'] == true;
+      _promptSortMode = const {'general', 'clothing', 'composition'}.contains(data['promptSortMode']) ? data['promptSortMode'] as String : 'general';
+      _promptSortModel = promptModelProfiles.any((profile) => profile.id == data['promptSortModel']) ? data['promptSortModel'] as String : 'wai_v17';
+      _sortBlockedTags.text = '${data['sortBlockedTags'] ?? ''}';
+      _sortBlockedByModel.clear();
+      if (data['sortBlockedByModel'] is Map) {
+        (data['sortBlockedByModel'] as Map).forEach((key, value) => _sortBlockedByModel['$key'] = '$value');
+      }
+      _sortBlockedTags.text = _sortBlockedByModel[_promptSortModel] ?? _sortBlockedTags.text;
+      _sortLockedGroups.text = '${data['sortLockedGroups'] ?? ''}';
       _extraPositive.text = '${data['extraPositive'] ?? ''}';
       _customScene.text = '${data['customScene'] ?? ''}';
       _collectUnknownExtraPositiveTags();
@@ -34780,6 +34895,85 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
                 _groupPromptWithParentheses = value;
                 _persist();
               }),
+            ),
+            ExpansionTile(
+              key: const ValueKey('prompt-organizer-panel'),
+              title: const Text('標籤分類與排序 · Tag organizer'),
+              subtitle: const Text('可預覽排序與衝突，不修改原始選擇'),
+              onExpansionChanged: (value) => setState(() => _promptOrganizerOpen = value),
+              children: [
+                if (_promptOrganizerOpen) ...[
+                SwitchListTile(
+                  key: const ValueKey('prompt-auto-sort'),
+                  title: const Text('自動排序 · Auto sort'),
+                  value: _autoSortPrompt,
+                  onChanged: (value) => setState(() { _autoSortPrompt = value; _persist(); }),
+                ),
+                DropdownButtonFormField<String>(
+                  key: const ValueKey('prompt-sort-model'),
+                  initialValue: _promptSortModel,
+                  decoration: const InputDecoration(labelText: '模型規則 · Model profile'),
+                  items: [for (final profile in promptModelProfiles)
+                    DropdownMenuItem(value: profile.id, child: Text(profile.label))],
+                  onChanged: (value) => setState(() {
+                    _sortBlockedByModel[_promptSortModel] = _sortBlockedTags.text;
+                    _promptSortModel = value ?? 'wai_v17';
+                    _sortBlockedTags.text = _sortBlockedByModel[_promptSortModel] ?? '';
+                    _persist();
+                  }),
+                ),
+                const SizedBox(height: 8),
+                DropdownButtonFormField<String>(
+                  key: const ValueKey('prompt-sort-mode'),
+                  initialValue: _promptSortMode,
+                  decoration: const InputDecoration(labelText: '排序模式 · Sort mode'),
+                  items: const [
+                    DropdownMenuItem(value: 'general', child: Text('一般 · General')),
+                    DropdownMenuItem(value: 'clothing', child: Text('服裝優先 · Clothing first')),
+                    DropdownMenuItem(value: 'composition', child: Text('構圖優先 · Composition first')),
+                  ],
+                  onChanged: (value) => setState(() { _promptSortMode = value ?? 'general'; _persist(); }),
+                ),
+                SwitchListTile(
+                  key: const ValueKey('prompt-preserve-order'),
+                  title: const Text('保留原始順序 · Preserve order'),
+                  subtitle: const Text('保留整段順序，仍可檢查衝突與禁用詞。'),
+                  value: _preservePromptOrder,
+                  onChanged: (value) => setState(() { _preservePromptOrder = value; _persist(); }),
+                ),
+                TextField(
+                  key: const ValueKey('prompt-blocked-tags'),
+                  controller: _sortBlockedTags,
+                  decoration: const InputDecoration(labelText: '禁用詞提醒 · Blocked tags', helperText: '以逗號分隔；只提醒，不會刪除標籤。'),
+                  onChanged: (value) { _sortBlockedByModel[_promptSortModel] = value; setState(() {}); _persist(); },
+                ),
+                TextField(
+                  key: const ValueKey('prompt-locked-groups'),
+                  controller: _sortLockedGroups,
+                  maxLines: 2,
+                  decoration: const InputDecoration(labelText: '鎖定順序的群組 · Locked groups', helperText: '每行填入一個完整括號群組；群組內順序會保留。'),
+                  onChanged: (_) { setState(() {}); _persist(); },
+                ),
+                Builder(builder: (context) {
+                  final original = _groupedPositiveText();
+                  final organized = _organizedPrompt(original);
+                  return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    if (organized.warnings.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      const Text('衝突與禁用詞提醒 · Warnings', style: TextStyle(fontWeight: FontWeight.bold)),
+                      for (final warning in organized.warnings) Text(warning),
+                    ],
+                    const SizedBox(height: 10),
+                    const Text('原始順序 · Original order'),
+                    SelectableText(original, key: const ValueKey('prompt-original-preview')),
+                    const SizedBox(height: 8),
+                    const Text('排序預覽 · Sorted preview'),
+                    SelectableText(organized.text, key: const ValueKey('prompt-sorted-preview')),
+                    const SizedBox(height: 10),
+                  ]);
+                }),
+                ],
+              ],
             ),
             _chineseOutputField(),
             const SizedBox(height: 12),
