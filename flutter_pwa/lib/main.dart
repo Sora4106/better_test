@@ -34896,6 +34896,37 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
                 _persist();
               }),
             ),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final mode in const [
+                  ('general', '一般 · General'),
+                  ('clothing', '服裝優先 · Clothing first'),
+                  ('composition', '構圖優先 · Composition first'),
+                ])
+                  ChoiceChip(
+                    key: ValueKey('prompt-sort-mode-${mode.$1}'),
+                    label: Text(mode.$2),
+                    selected: _autoSortPrompt &&
+                        !_preservePromptOrder &&
+                        _promptSortMode == mode.$1,
+                    onSelected: (_) => setState(() {
+                      _promptSortMode = mode.$1;
+                      _autoSortPrompt = true;
+                      _preservePromptOrder = false;
+                      _persist();
+                    }),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            const Text('選擇排序後，按「正」複製排序結果。 · Select a sort mode, then copy the positive prompt.'),
+            if (_autoSortPrompt &&
+                !_preservePromptOrder &&
+                !_groupPromptWithParentheses &&
+                _personSlots.length > 1)
+              const Text('多人未使用分組括號時，為避免混淆角色，將保留原始順序。 · Multiple ungrouped characters retain their original order.'),
             ExpansionTile(
               key: const ValueKey('prompt-organizer-panel'),
               title: const Text('標籤分類與排序 · Tag organizer'),
@@ -34923,17 +34954,6 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
                   }),
                 ),
                 const SizedBox(height: 8),
-                DropdownButtonFormField<String>(
-                  key: const ValueKey('prompt-sort-mode'),
-                  initialValue: _promptSortMode,
-                  decoration: const InputDecoration(labelText: '排序模式 · Sort mode'),
-                  items: const [
-                    DropdownMenuItem(value: 'general', child: Text('一般 · General')),
-                    DropdownMenuItem(value: 'clothing', child: Text('服裝優先 · Clothing first')),
-                    DropdownMenuItem(value: 'composition', child: Text('構圖優先 · Composition first')),
-                  ],
-                  onChanged: (value) => setState(() { _promptSortMode = value ?? 'general'; _persist(); }),
-                ),
                 SwitchListTile(
                   key: const ValueKey('prompt-preserve-order'),
                   title: const Text('保留原始順序 · Preserve order'),

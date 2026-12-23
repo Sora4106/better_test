@@ -3,6 +3,8 @@ library;
 
 // ignore: deprecated_member_use
 import 'dart:html' as html;
+// ignore: deprecated_member_use
+import 'dart:js' as js;
 import 'dart:convert';
 import 'package:betterwaifu_prompt_builder/main.dart' as app;
 import 'package:betterwaifu_prompt_builder/prompt_sort_engine.dart';
@@ -51,14 +53,26 @@ void main() {
         .controller!
         .text;
     final original = output();
+    js.context.callMethod('eval', [
+      "Object.defineProperty(navigator, 'clipboard', {configurable:true, value:null}); document.execCommand = function() { window.__bwSortCopied = document.activeElement.value; return true; };"
+    ]);
+    final sortButtons = ['general', 'clothing', 'composition'];
+    for (final value in sortButtons) {
+      expect(find.byKey(ValueKey('prompt-sort-mode-$value')), findsOneWidget);
+    }
+    // Selecting a visible button enables sorting without opening the organizer.
+    tester.widget<ChoiceChip>(find.byKey(
+        const ValueKey('prompt-sort-mode-clothing'))).onSelected!(true);
+    await tester.pumpAndSettle();
+    expect(saved()['autoSortPrompt'], isTrue);
+    expect(saved()['promptSortMode'], 'clothing');
     final panel = find.text('標籤分類與排序 · Tag organizer');
     await tester.ensureVisible(panel);
     await tester.pumpAndSettle();
     await tester.tap(panel);
     await tester.pumpAndSettle();
     final auto = find.byKey(const ValueKey('prompt-auto-sort'));
-    expect(tester.widget<SwitchListTile>(auto).value, isFalse);
-    expect(output(), original);
+    expect(tester.widget<SwitchListTile>(auto).value, isTrue);
     expect(find.textContaining('可能衝突'), findsWidgets);
     expect(original, contains('strange custom token'));
     final blocked = find.byKey(const ValueKey('prompt-blocked-tags'));
@@ -66,8 +80,6 @@ void main() {
     await tester.pump(const Duration(milliseconds: 200));
     await tester.pumpAndSettle();
     expect(find.textContaining('禁用詞 black hair'), findsWidgets);
-    tester.widget<SwitchListTile>(auto).onChanged!(true);
-    await tester.pumpAndSettle();
     final sorted = output();
     expect(sorted, contains('blue eyes'));
     expect(sorted, contains('black hair'));
@@ -85,17 +97,31 @@ void main() {
     expect(people[1], contains('skirt'));
     expect(people[1], isNot(contains('shirt')));
     expect(people.every((person) => !person.contains('holding hands')), isTrue);
-    final mode = find.byKey(const ValueKey('prompt-sort-mode'));
-    for (final value in ['clothing', 'composition', 'general']) {
-      tester.widget<DropdownButtonFormField<String>>(mode).onChanged!(value);
+    final results = <String>{};
+    for (final value in sortButtons) {
+      final mode = find.byKey(ValueKey('prompt-sort-mode-$value'));
+      tester.widget<ChoiceChip>(mode).onSelected!(true);
       await tester.pumpAndSettle();
       expect(saved()['promptSortMode'], value);
+      expect(tester.widget<ChoiceChip>(mode).selected, isTrue);
+      final expected = output();
+      results.add(expected);
+      tester.widget<IconButton>(find.byKey(
+          const ValueKey('bottom-copy-positive'))).onPressed!();
+      await tester.pump();
+      expect(js.context['__bwSortCopied'], expected);
     }
+    expect(results.length, greaterThan(1));
     final preserve = find.byKey(const ValueKey('prompt-preserve-order'));
     tester.widget<SwitchListTile>(preserve).onChanged!(true);
     await tester.pumpAndSettle();
     expect(output(), original);
-    tester.widget<SwitchListTile>(preserve).onChanged!(false);
+    tester.widget<ChoiceChip>(find.byKey(
+        const ValueKey('prompt-sort-mode-clothing'))).onSelected!(true);
+    await tester.pumpAndSettle();
+    expect(tester.widget<SwitchListTile>(preserve).value, isFalse);
+    expect(tester.widget<ChoiceChip>(find.byKey(
+        const ValueKey('prompt-sort-mode-clothing'))).selected, isTrue);
     tester.widget<SwitchListTile>(auto).onChanged!(false);
     await tester.pump(const Duration(milliseconds: 250));
     await tester.pumpAndSettle();

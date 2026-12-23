@@ -17,8 +17,11 @@ not write back to character, clothing, pose, scene, or custom selections.
   Existing weighted groups and name qualifiers remain intact.
 - `lib/prompt_backup_codec.dart`: existing JSON wrapper and legacy import format.
 
-In the output panel, open **標籤分類與排序**, choose a profile and mode, then
-enable automatic sorting. Blocked tags are editable per model; they produce
+In the output panel, select one of the three sort buttons to enable that mode.
+The positive copy button copies the resulting output. To restore the original
+order, open **標籤分類與排序** and turn off automatic sorting, or enable the
+preserve-order switch. Selecting a sort button again turns off preserve-order.
+Choose a profile in the organizer. Blocked tags are editable per model; they produce
 warnings only. Enter a complete parenthesized group per line to keep that
 group's internal order, or use the preserve-order switch for the entire prompt.
 Selected settings are stored in localStorage and included in JSON backups.
