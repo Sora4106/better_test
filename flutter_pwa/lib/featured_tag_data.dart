@@ -30,10 +30,12 @@ final cuteTags = [
     ('雙手比讚', 'double thumbs up'),
     ('雙手比 OK', 'double ok sign'),
     ('手指圈眼比眼鏡', 'hand glasses'),
+    ('雙手各比一個指愛心', 'double finger heart'),
   ]),
   ..._official('表情', 4, [
     ('俏皮眨眼吐舌', 'tehepero'),
     ('嘴裡有愛心', 'heart in mouth'),
+    ('耳朵泛紅', 'ear blush'),
   ]),
   ..._official('動作', 4, [
     ('伸手討抱抱', 'carry me'),
@@ -55,8 +57,68 @@ final cuteTags = [
     ('音符形瞳孔', 'musical note-shaped pupils'),
     ('新月形瞳孔', 'crescent-shaped pupils'),
     ('眼中倒影', 'eye reflection'),
+    ('符號形瞳孔', 'symbol-shaped pupils'),
+    ('菱形瞳孔', 'diamond-shaped pupils'),
+    ('幸運草形瞳孔', 'clover-shaped pupils'),
   ]),
 ];
+
+// https://danbooru.donmai.us/wiki_pages/hair_flaps
+// https://danbooru.donmai.us/wiki_pages/folded_hair
+// https://danbooru.donmai.us/wiki_pages/hair_tubes
+final appearanceTags = [
+  ..._official('臉部特徵', 1, [
+    ('短眉', 'short eyebrows'),
+  ]),
+  ..._official('髮型', 1, [
+    ('一縷散落的頭髮', 'loose hair strand'),
+    ('捲曲鬢髮', 'curly sidelocks'),
+    ('摺回固定的髮束', 'folded hair'),
+    ('頭部兩側翹起的髮束', 'hair flaps'),
+  ]),
+  ..._official('配件・髮飾', 2, [
+    ('管狀束髮飾', 'hair tubes'),
+    ('球形髮圈', 'hair bobbles'),
+    ('愛心髮飾', 'heart hair ornament'),
+    ('翅膀髮飾', 'wing hair ornament'),
+  ]),
+];
+
+final dailyTags = _official('動作', 4, [
+  ('拍照', 'taking picture'),
+  ('拿著娃娃', 'holding doll'),
+  ('對鏡自拍', 'mirror selfie'),
+  ('刷牙', 'brushing teeth'),
+  ('剪頭髮', 'cutting hair'),
+  ('嘴裡叼花', 'flower in mouth'),
+  ('聞花香', 'smelling flower'),
+  ('編織毛線', 'knitting'),
+  ('把書頂在頭上', 'book on head'),
+  ('趴在桌上睡', 'sleeping on desk'),
+  ('吹涼食物', 'blowing on food'),
+]);
+
+// Shared interactions are emitted once outside the individual person groups.
+// https://danbooru.donmai.us/wiki_pages/heart_hands_trio
+final interactionTags = _official('多人互動', 4, [
+  ('手搭在對方肩上', "hand on another's shoulder"),
+  ('面向另一人', 'facing another'),
+  ('倚靠在另一人身上', 'leaning on person'),
+  ('手放在對方背上', "hand on another's back"),
+  ('把人舉起', 'lifting person'),
+  ('手扶著對方的腰', "hand on another's waist"),
+  ('手臂環住對方脖子', 'arm around neck'),
+  ('頭靠在對方肩上', "head on another's shoulder"),
+  ('共撐一把傘', 'shared umbrella'),
+  ('幫對方梳頭', "brushing another's hair"),
+  ('遮住對方的眼睛', "covering another's eyes"),
+  ('在耳邊低語', 'whispering in ear'),
+  ('幫對方編辮子', "braiding another's hair"),
+  ('替對方整理衣服', "adjusting another's clothes"),
+  ('分享食物', 'sharing food'),
+  ('團體擺姿勢', 'group pose'),
+  ('三人合比一個愛心', 'heart hands trio'),
+]);
 
 // https://safebooru.donmai.us/wiki_pages/tag_group:lighting
 final lightingTags = _official('光影效果', 10, [
@@ -71,6 +133,30 @@ final lightingTags = _official('光影效果', 10, [
   ('次表面散射', 'subsurface scattering'),
   ('強烈明暗對比', 'chiaroscuro'),
   ('彩色陰影', 'colored shadow'),
+  ('鏡頭光暈', 'lens flare'),
+  ('鏡頭色差', 'chromatic aberration'),
+  ('陽光束', 'sunbeam'),
+  ('散景光斑', 'bokeh'),
+  ('繞射星芒', 'diffraction spikes'),
+  ('舞台燈', 'stage lights'),
+  ('流光軌跡', 'light trail'),
+  ('霓虹燈', 'neon lights'),
+  ('聖誕彩燈', 'christmas lights'),
+  ('生物發光', 'bioluminescence'),
+  ('燈串', 'string lights'),
+  ('長影', 'long shadow'),
+]);
+
+final environmentTags = _official('畫面氛圍', 10, [
+  ('煙火', 'fireworks'),
+  ('極光', 'aurora'),
+  ('銀河', 'milky way'),
+  ('流星雨', 'meteor shower'),
+  ('星軌', 'star trail'),
+  ('發光蝴蝶', 'glowing butterfly'),
+  ('發光花朵', 'glowing flower'),
+  ('肥皂泡泡', 'soap bubbles'),
+  ('水滴', 'water drop'),
 ]);
 
 // https://safebooru.donmai.us/wiki_pages/tag_group:backgrounds

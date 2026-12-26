@@ -56,9 +56,11 @@ void main() {
         final grid = find.byType(GridView);
         await tester.ensureVisible(grid);
         await tester.pumpAndSettle();
-        await tester.scrollUntilVisible(target, 160, maxScrolls: 8,
-            scrollable: find.descendant(
-                of: grid, matching: find.byType(Scrollable)).first);
+        await tester.scrollUntilVisible(target, 160,
+            maxScrolls: 8,
+            scrollable: find
+                .descendant(of: grid, matching: find.byType(Scrollable))
+                .first);
       }
       expect(target, findsOneWidget, reason: id);
       await tester.ensureVisible(target);
@@ -130,8 +132,25 @@ void main() {
     expect(saved()['personSelectedIds']['0'], isNot(contains(paw)));
     expect(saved()['personSelectedIds']['1'], contains(paw));
     await tap('quick-tags-selected');
+    await tap('quick-tags-frequent');
+    expect(saved()['tagUsageCounts'][paw], 2);
+    expect(saved()['tagUsageCounts'][bg], 1);
+    expect(key('search-tag-$bra'), findsNothing);
+    expect(find.textContaining('2 次 · '), findsOneWidget);
+    await tap('quick-tags-frequent');
     await tester.binding.setSurfaceSize(const Size(1440, 1050));
     await tester.pumpAndSettle();
+    await tap('quick-tags-suggested');
+    expect(key('search-tag-catalog_featured_window_shadow'), findsNothing);
+    expect(
+        key('search-tag-catalog_featured_paw_print_background'), findsNothing);
+    await tap('search-person-1');
+    expect(key('search-tag-catalog_featured_paw_print_background'),
+        findsOneWidget);
+    await tap('search-tag-catalog_featured_paw_print_background');
+    expect(saved()['selectedIds'],
+        contains('catalog_featured_paw_print_background'));
+    await tap('quick-tags-suggested');
     await openEnglishPreview(tester);
     final text = tester
         .widget<TextField>(find.byWidgetPredicate(

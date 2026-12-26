@@ -30,12 +30,17 @@ import 'shared_palette_dialog.dart';
 import 'unified_color_palette.dart';
 import 'object_catalog_data.dart';
 import 'package_keyword_search.dart';
+import 'person_placement.dart';
+import 'person_copy.dart';
 import 'prompt_punctuation.dart';
 import 'prompt_backup_codec.dart';
+import 'prompt_history.dart';
 import 'prompt_model_profiles.dart';
 import 'prompt_sort_engine.dart';
 import 'prompt_package_data.dart';
 import 'sleep_divine_pose_data.dart';
+import 'smart_pairings.dart';
+import 'tag_usage.dart';
 
 enum _SearchScope {
   all('全部'),
@@ -50,6 +55,8 @@ enum _SearchScope {
 
 enum _QuickTags {
   recent('最近使用', Icons.history),
+  frequent('次數統計', Icons.bar_chart_rounded),
+  suggested('智慧搭配', Icons.auto_awesome_outlined),
   selected('已選標籤', Icons.checklist),
   cute('可愛', Icons.favorite_border),
   lighting('光影', Icons.wb_twilight),
@@ -7963,6 +7970,9 @@ bool _isAdultEmotionStage(String id) =>
     _adultEmotionStages.any((stage) => stage.id == id);
 
 List<TagItem> _seedTags() => [
+      for (final p in PersonPlacement.values)
+        TagItem(id: p.id, group: '角色位置', zh: p.zh, en: p.en, order: 1,
+            support: 'description', conflictGroup: 'placement_${p.axis.name}'),
       _tag('accessory_loose_sash', _clothingGroupWaistAccessory, '鬆開的腰帶',
           'loose sash', 2),
       ..._adultEmotionStages.map((stage) => _tag(
@@ -10321,6 +10331,10 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
     ...supplementalTags,
     ...expressionCatalogTags,
     ...cuteTags,
+    ...appearanceTags,
+    ...dailyTags,
+    ...interactionTags,
+    ...environmentTags,
     ...lightingTags,
     ...backgroundTags,
     ...expandedPromptTags,
@@ -10453,6 +10467,8 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
   final List<String> _recentCharacterIds = <String>[];
   static const _recentTagLimit = 20;
   final _recentTagIds = <String>[];
+  final _tagUsage = TagUsage();
+  final _promptHistory = PromptHistory();
   final List<Preset> _presets = <Preset>[];
   final List<PromptCombination> _combinations = <PromptCombination>[];
   final List<_AnimationBeat> _animationBeats = <_AnimationBeat>[
@@ -11465,6 +11481,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
       ].toSet().toList();
 
   int _outputGroupOrder(String group) {
+    if (group == '角色位置') return 9;
     // Canonical class outfit context must follow the selected character/source
     // and precede the actual clothing block.
     if (group == elswordJobIdentityGroup) return 9;
@@ -11709,6 +11726,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
       tag.group == '臉部特徵' || tag.group == '表情';
 
   static const _staticFaceAppearanceIds = <String>{
+    'catalog_featured_short_eyebrows',
     'face_delicate_feline',
     'face_fangs',
     'face_sharp_teeth',
@@ -14802,6 +14820,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
           .toList();
 
   static const _characterWeightGroups = <String>{
+    '角色位置',
     ..._breastTraitGroups,
     '角色類型',
     '角色標籤',
@@ -16000,6 +16019,8 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
       _recentCharacterIds.addAll(
         (data['recentCharacterIds'] as List? ?? []).map((id) => '$id'),
       );
+      _tagUsage.restore(data['tagUsageCounts'], restoredTagRedirects);
+      _promptHistory.restore(data['promptHistory']);
       final recent = data['recentTagIds'];
       if (recent is List) {
         _recentTagIds.addAll(recent.whereType<String>()
@@ -16319,6 +16340,8 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
         'personSlots': _personSlots.map((item) => item.toJson()).toList(),
         'recentCharacterIds': _recentCharacterIds,
         'recentTagIds': _recentTagIds.toList(),
+        'tagUsageCounts': _tagUsage.toJson(),
+        'promptHistory': _promptHistory.toJson(),
         'presets': _presets.map((preset) => preset.toJson()).toList(),
         'combinations':
             _combinations.map((combination) => combination.toJson()).toList(),
@@ -16406,6 +16429,8 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
     _personSlots.clear();
     _recentCharacterIds.clear();
     _recentTagIds.clear();
+    _tagUsage.clear();
+    _promptHistory.entries.clear();
     _presets.clear();
     _combinations.clear();
     _animationBeats.clear();
@@ -16450,7 +16475,17 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
   void _persistNow() {
     _persistDebounce?.cancel();
     _persistDebounce = null;
-    html.window.localStorage[_storageKey] = jsonEncode(_snapshot());
+    while (true) {
+      try {
+        html.window.localStorage[_storageKey] = jsonEncode(_snapshot());
+        return;
+      } on html.DomException catch (error) {
+        if (error.name != 'QuotaExceededError' || _promptHistory.entries.isEmpty) {
+          rethrow;
+        }
+        _promptHistory.entries.removeLast();
+      }
+    }
   }
 
   // Kept to read and compare old prompt layouts during migrations.
@@ -19311,6 +19346,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
   }
 
   void _rememberTag(TagItem tag) {
+    _tagUsage.record(tag.id);
     _recentTagIds.remove(tag.id);
     _recentTagIds.insert(0, tag.id);
     if (_recentTagIds.length > _recentTagLimit) _recentTagIds.removeLast();
@@ -21503,6 +21539,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
           _activeGroup = '全部';
           break;
         case 1:
+          removePersonTagsWhere((tag) => tag.group == '角色位置');
           for (final slot in _personSlots) {
             slot
               ..detailed = false
@@ -21812,6 +21849,89 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
     });
   }
 
+  bool _rememberPrompt({String? positive}) {
+    final saved = _promptHistory.record(PromptHistoryEntry(
+      DateTime.now(), positive ?? _positiveText, _negativeText,
+      selectionSnapshot(_snapshot()),
+    ));
+    if (saved) _persist();
+    return saved;
+  }
+
+  Future<void> _copyCurrentPositive() async {
+    final text = _positiveText;
+    final copy = _copy(text, '英文正向標籤', showFeedback: true);
+    _rememberPrompt(positive: text);
+    await copy;
+  }
+
+  Future<void> _showPromptHistory() async {
+    final entry = await showDialog<PromptHistoryEntry>(
+      context: context,
+      builder: (dialog) => StatefulBuilder(builder: (context, refresh) {
+        final items = _promptHistory.entries.where((e) =>
+            _showAdult || e.selection['showAdult'] != true).toList();
+        return AlertDialog(
+          title: const Text('提示詞歷史紀錄'),
+          scrollable: true,
+          content: SizedBox(width: 560, child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('按「正」時自動保留最近 10 筆。還原時會先保存目前設定。'),
+              if (items.isEmpty) const Padding(padding: EdgeInsets.all(16),
+                  child: Text('目前沒有可顯示的紀錄。')),
+              for (final item in items)
+                ExpansionTile(
+                  key: ObjectKey(item),
+                  tilePadding: EdgeInsets.zero,
+                  title: Text(item.time.toLocal().toString().split('.').first),
+                  subtitle: Text(item.positive, maxLines: 2, overflow: TextOverflow.ellipsis),
+                  children: [
+                    Wrap(spacing: 4, children: [
+                      TextButton(onPressed: () => _copy(item.positive, '正向英文標籤', showFeedback: true),
+                          child: const Text('複製正向')),
+                      TextButton(onPressed: () => _copy(item.negative, '負面英文標籤', showFeedback: true),
+                          child: const Text('複製負向')),
+                      FilledButton(onPressed: () => Navigator.pop(dialog, item),
+                          child: const Text('還原設定')),
+                      IconButton(tooltip: '刪除這筆紀錄', icon: const Icon(Icons.delete_outline),
+                          onPressed: () => refresh(() {
+                            _promptHistory.entries.remove(item);
+                            _persist();
+                          })),
+                    ]),
+                    SelectableText(item.positive),
+                    if (item.negative.isNotEmpty) SelectableText('負向 · ${item.negative}'),
+                  ],
+                ),
+            ],
+          )),
+          actions: [
+            TextButton(
+              key: const ValueKey('history-save'),
+              onPressed: () => refresh(() { _rememberPrompt(); }),
+              child: const Text('記錄目前設定'),
+            ),
+            TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('關閉')),
+          ],
+        );
+      }),
+    );
+    if (entry == null || !mounted) return;
+    if (!_rememberPrompt()) {
+      await showDialog<void>(context: context, builder: (dialog) => AlertDialog(
+        title: const Text('目前設定超過歷史容量'),
+        content: const Text('尚未還原，請先匯出 JSON 備份。'),
+        actions: [TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('關閉'))],
+      ));
+      return;
+    }
+    _loadPreset(Preset(name: '歷史紀錄', payload: {
+      ...entry.selection,
+      'showAdult': _showAdult,
+    }));
+  }
+
   void _savePreset() {
     final controller = TextEditingController(text: '我的 Amanatsu 組合');
     showDialog<void>(
@@ -21835,7 +21955,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
               setState(
                 () => _presets.insert(
                   0,
-                  Preset(name: name, payload: _snapshot()),
+                  Preset(name: name, payload: selectionSnapshot(_snapshot())),
                 ),
               );
               _persist();
@@ -21851,6 +21971,27 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
   void _loadPreset(Preset preset) {
     final data = preset.payload;
     setState(() {
+      if (data['personSlots'] is List && (data['personSlots'] as List).isNotEmpty) {
+        final slots = (data['personSlots'] as List).whereType<Map>()
+            .map((slot) => PersonSlot.fromJson(Map<String, dynamic>.from(slot))).toList();
+        if (slots.isNotEmpty) {
+          _personSlots..clear()..addAll(slots);
+          _removedCharacterTags.clear();
+          final removed = data['removedCharacterTags'];
+          if (removed is Map) {
+            for (final entry in removed.entries) {
+              final index = int.tryParse('${entry.key}');
+              if (index != null && entry.value is List) {
+                _removedCharacterTags[index] = (entry.value as List).whereType<String>().toSet();
+              }
+            }
+          }
+          _openCharacterPickers.clear();
+          _personActiveGroups.clear();
+          _personTagQueries.clear();
+          _globalSearchPersonIndex = 0;
+        }
+      }
       _selectedIds
         ..clear()
         ..addAll((data['selectedIds'] as List? ?? []).map((id) => '$id'));
@@ -21914,7 +22055,8 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
             _AnimationBeat.fromJson(Map<String, dynamic>.from(item as Map))));
       if (_animationBeats.isEmpty) _animationBeats.add(_AnimationBeat());
       _workspaceMode = data['workspaceMode'] == 'video' ? 'video' : 'image';
-      _peopleCount = (data['peopleCount'] as num?)?.toInt() ?? 1;
+      _peopleCount = _personSlots.length;
+      _sharedPoseExtra.text = '${data['sharedPoseExtra'] ?? ''}';
       _gender = '${data['gender'] ?? _gender}';
       _model = '${data['model'] ?? _model}';
       _sampler = '${data['sampler'] ?? _sampler}';
@@ -21951,11 +22093,6 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
           : _reversePromptResultSource;
       _reversePromptAnalysis = _analyzeReversePrompt(reverseAnalysisSource);
       _negative.text = '${data['negative'] ?? _negative.text}';
-      _customNegativeTranslations
-        ..clear()
-        ..addAll(Map<String, dynamic>.from(
-          data['customNegativeTranslations'] as Map? ?? <String, dynamic>{},
-        ).map((key, value) => MapEntry(key.toLowerCase(), '$value')));
       _preprompt.text = '${data['preprompt'] ?? _preprompt.text}';
       _normalizeAnimationBeatPeople();
       _persist();
@@ -32508,6 +32645,160 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
     );
   }
 
+  void _copyPersonSettings(int from, int to, PersonCopyScope scope) {
+    if (from == to || to < 0 || to > _personSlots.length || to >= 10) return;
+    final target = to == _personSlots.length ? PersonSlot() : _personSlots[to];
+    final next = PersonSlot.fromJson(copyPersonFields(
+        _personSlots[from].toJson(), target.toJson(), scope));
+    bool includeTag(String id) {
+      final tag = _tagsById[id];
+      if (tag == null) return scope == PersonCopyScope.all;
+      if (_isClothingOrEquipmentTag(tag)) {
+        return scope.includes(PersonCopyScope.clothing);
+      }
+      if (_isPoseWorkflowTag(tag) || _isPoseCompositionTag(tag)) {
+        return scope.includes(PersonCopyScope.pose);
+      }
+      return scope.includes(PersonCopyScope.appearance);
+    }
+
+    bool includeCombination(String id) {
+      if (_isClothingCombinationId(id)) {
+        return scope.includes(PersonCopyScope.clothing);
+      }
+      if (_combinations.any((c) => c.id == id && _isPoseCombination(c))) {
+        return scope.includes(PersonCopyScope.pose);
+      }
+      return scope.includes(PersonCopyScope.appearance);
+    }
+
+    void copySet(Map<int, Set<String>> map) {
+      map[to] = {...?map[from]};
+    }
+
+    setState(() {
+      if (to == _personSlots.length) {
+        _personSlots.add(next);
+      } else {
+        _personSlots[to] = next;
+      }
+      _peopleCount = _personSlots.length;
+      _personSelectedIds[to] = copyPersonSelections(
+        source: _personSelectedIds[from] ?? const {},
+        target: _personSelectedIds[to] ?? const {},
+        sourceRoles: _activeAdultPosePackagePersonTagIds[from] ?? const {},
+        targetRoles: _activeAdultPosePackagePersonTagIds[to] ?? const {},
+        include: includeTag,
+      );
+      _personCombinationIds[to] = copyPersonSelections(
+        source: _personCombinationIds[from] ?? const {},
+        target: _personCombinationIds[to] ?? const {},
+        include: includeCombination,
+      );
+      if (scope.includes(PersonCopyScope.clothing)) {
+        copySet(_hiddenClothingPromptPartsByPerson);
+        copySet(_scatteredOutfitWornBlocksByPerson);
+        _outfitReferenceHiddenSectionsByPerson[to] = {
+          for (final entry in _outfitReferenceHiddenSectionsByPerson[from]?.entries ??
+              const <MapEntry<String, Set<String>>>[])
+            entry.key: Set.of(entry.value),
+        };
+      }
+      if (scope.includes(PersonCopyScope.appearance)) {
+        copySet(_removedCharacterTags);
+        _remoteAnimeSelection.remove(to);
+        _remoteAnimeResults.remove(to);
+        _remoteCharacters.remove(to);
+        _openCharacterPickers.remove(to);
+      }
+      _persist();
+    });
+  }
+
+  Future<void> _showPersonCopy(int from) async {
+    final count = _personSlots.length;
+    var to = count < 10 ? count : (from == 0 ? 1 : 0);
+    var scope = PersonCopyScope.all;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => StatefulBuilder(
+        builder: (context, refresh) => AlertDialog(
+          title: Text('複製人物 ${from + 1} 的設定'),
+          scrollable: true,
+          content: SizedBox(
+            width: 380,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              DropdownButton<int>(
+                key: const ValueKey('copy-person-target'),
+                value: to,
+                isExpanded: true,
+                items: [
+                  if (count < 10)
+                    DropdownMenuItem(value: count, child: Text('新增人物 ${count + 1}')),
+                  for (var i = 0; i < count; i++)
+                    if (i != from)
+                      DropdownMenuItem(value: i, child: Text(_globalSearchPersonLabel(i),
+                          overflow: TextOverflow.ellipsis)),
+                ],
+                onChanged: (index) => refresh(() => to = index ?? to),
+              ),
+              Wrap(spacing: 6, children: [
+                for (final part in PersonCopyScope.values)
+                  ChoiceChip(
+                    key: ValueKey('copy-scope-${part.name}'),
+                    label: Text(part.label),
+                    selected: part == scope,
+                    onSelected: (_) => refresh(() => scope = part),
+                  ),
+              ]),
+              const SizedBox(height: 8),
+              Text(to == count
+                  ? '新增的人物可獨立修改，站位預設為自動。'
+                  : '將取代人物 ${to + 1} 的「${scope.label}」設定，保留原本的站位與共用互動。'),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('取消')),
+            FilledButton(
+              key: const ValueKey('copy-person-confirm'),
+              onPressed: () => Navigator.pop(dialog, true),
+              child: Text(to == count ? '新增副本' : '確認取代'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (confirmed == true && mounted) _copyPersonSettings(from, to, scope);
+  }
+
+  Widget _placementMenu(int index, PlacementAxis axis) {
+    final ids = _personSelectedIds[index] ?? const <String>{};
+    return SizedBox(
+      width: 154,
+      child: DropdownButton<String>(
+        key: ValueKey('placement-$index-${axis.name}'),
+        value: axis.current(ids),
+        isExpanded: true,
+        items: [
+          DropdownMenuItem(value: '', child: Text('${axis.label} · 自動')),
+          for (final option in axis.options)
+            DropdownMenuItem(
+              value: option.id,
+              child: Tooltip(message: option.en, child: Text(option.zh)),
+            ),
+        ],
+        onChanged: (value) {
+          if (value == null || value == axis.current(ids)) return;
+          setState(() {
+            axis.select(_personTagIds(index), value);
+            if (value.isNotEmpty) _rememberTag(_tagsById[value]!);
+            _persist();
+          });
+        },
+      ),
+    );
+  }
+
   Widget _stepCharacters() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -32546,6 +32837,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
           final matches = _matchingCharacters(slot);
           final selectedCharacter = _characterForNew(slot);
           return Card(
+            key: ObjectKey(slot),
             color: Theme.of(context)
                 .colorScheme
                 .surfaceContainerHighest
@@ -32560,6 +32852,13 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
                       Text('人物 ${index + 1}',
                           style: const TextStyle(fontWeight: FontWeight.w700)),
                       const Spacer(),
+                      IconButton(
+                        key: ValueKey('copy-person-$index'),
+                        tooltip: '複製人物設定',
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () => _showPersonCopy(index),
+                        icon: const Icon(Icons.content_copy),
+                      ),
                       IconButton(
                         tooltip: _personSlots.length <= 1
                             ? '至少需要保留一位人物'
@@ -32610,6 +32909,8 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
                             _persist();
                           }),
                         ),
+                        for (final axis in PlacementAxis.values)
+                          _placementMenu(index, axis),
                         if (slot.detailed && selectedCharacter != null)
                           ActionChip(
                             avatar: const Icon(Icons.person_outline, size: 17),
@@ -33473,18 +33774,48 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
     return tags;
   }
 
+  final _suggestionReasons = <String, String>{};
+
+  Iterable<String> _suggestionIds(int person) {
+    _suggestionReasons.clear();
+    final selected = [
+      ..._selectedTags,
+      if (person >= 0 && person < _personSlots.length)
+        ..._selectedTagsForPerson(person),
+    ].where((tag) => _showAdult || !tag.adult).toList();
+    final suggestions = smartPairings([
+      ...selected.map((tag) => tag.en),
+      _customScene.text,
+      if (person >= 0 && person < _personSlots.length) ...[
+        _personSlots[person].originalTraits,
+        _personSlots[person].clothingExtraPositive,
+        _personSlots[person].poseExtraPositive,
+      ],
+    ], people: _personSlots.length);
+    for (final suggestion in suggestions.entries) {
+      final tag = _tagByEnglish(suggestion.key);
+      if (tag == null || (!_showAdult && tag.adult) ||
+          _isSearchTagSelected(tag, person) ||
+          selected.any((other) => _tagsConflict(other, tag))) continue;
+      _suggestionReasons[tag.id] = suggestion.value;
+    }
+    return _suggestionReasons.keys;
+  }
+
   List<TagItem> _quickTagResults(_QuickTags view, int person) {
     Iterable<String> catalogIds(Iterable<CatalogTagData> tags) =>
         tags.map((tag) => 'catalog_${tag.id}');
     final ids = switch (view) {
       _QuickTags.recent => _recentTagIds,
+      _QuickTags.frequent => _tagUsage.ranked(),
+      _QuickTags.suggested => _suggestionIds(person),
       _QuickTags.selected => <String>{
         ...?_personSelectedIds[person],
         ..._selectedIds,
       },
       _QuickTags.cute => catalogIds(cuteTags),
       _QuickTags.lighting => catalogIds(lightingTags),
-      _QuickTags.background => catalogIds(backgroundTags),
+      _QuickTags.background => catalogIds([...backgroundTags, ...environmentTags]),
       _QuickTags.lingerie => catalogIds(clothingTaxonomyTags.where((tag) =>
           tag.adult && const {'內衣', '胸罩', '內褲'}.contains(tag.group))),
     };
@@ -33558,6 +33889,8 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
               )
             : null,
         label: Text(
+          '${_quickTags == _QuickTags.frequent && _globalTagQuery.value.trim().isEmpty ? "${_tagUsage[tag.id]} 次 · " : ""}'
+          '${_quickTags == _QuickTags.suggested && _globalTagQuery.value.trim().isEmpty ? "${_suggestionReasons[tag.id]} · " : ""}'
           '${_wizardGroupLabel(tag.group)}｜${tag.zh}  ·  ${tag.en}',
           softWrap: true,
           maxLines: 3,
@@ -34025,6 +34358,11 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
                       ),
               ],
             ),
+            if (quick == _QuickTags.suggested)
+              const Text('依目前人物與場景推薦，點選才會加入。', style: TextStyle(fontSize: 12)),
+            if (quick == _QuickTags.frequent)
+              Text('手動加入標籤 · ${results.length} 種，共 ${results.fold<int>(0, (sum, tag) => sum + _tagUsage[tag.id])} 次。取消勾選不扣次數。',
+                  style: const TextStyle(fontSize: 12)),
             if (quick == _QuickTags.recent)
               Row(children: [
                 const Expanded(child: Text('最近加入的標籤', style: TextStyle(fontSize: 12))),
@@ -34707,8 +35045,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
                   ),
                 ),
                 IconButton(
-                  onPressed: () =>
-                      _copy(_positiveText, '英文正向標籤', showFeedback: true),
+                  onPressed: _copyCurrentPositive,
                   icon: const Icon(Icons.copy_all),
                 ),
                 IconButton(
@@ -34855,8 +35192,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
                   _outputField(
                     'English prompt · 可直接貼上',
                     _positiveText,
-                    onCopy: () =>
-                        _copy(_positiveText, '英文正向標籤', showFeedback: true),
+                    onCopy: _copyCurrentPositive,
                     maxLines: 14,
                   ),
               ],
@@ -34934,6 +35270,12 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
                     '記憶與備份',
                     style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
                   ),
+                ),
+                IconButton(
+                  key: const ValueKey('memory-prompt-history'),
+                  tooltip: '提示詞歷史紀錄',
+                  onPressed: _showPromptHistory,
+                  icon: const Icon(Icons.history),
                 ),
                 IconButton(
                   tooltip: '匯出完整狀態 JSON',
@@ -35109,9 +35451,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
                               shape: const CircleBorder(),
                               fixedSize: const Size(42, 42),
                             ),
-                            onPressed: () => _copy(
-                                _positiveText, '正向英文標籤',
-                                showFeedback: true),
+                            onPressed: _copyCurrentPositive,
                             icon: const Text('正',
                                 style: TextStyle(fontWeight: FontWeight.w800)),
                           ),
@@ -35137,6 +35477,12 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
                                 showFeedback: true),
                             icon: const Text('負',
                                 style: TextStyle(fontWeight: FontWeight.w800)),
+                          ),
+                          IconButton(
+                            key: const ValueKey('open-prompt-history'),
+                            tooltip: '提示詞歷史紀錄',
+                            onPressed: _showPromptHistory,
+                            icon: const Icon(Icons.history),
                           ),
                         ],
                       ],
