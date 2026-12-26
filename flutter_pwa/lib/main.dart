@@ -26,6 +26,7 @@ import 'featured_tag_data.dart';
 import 'hair_style_package_data.dart';
 import 'outfit_reference_catalog.dart';
 import 'outfit_reference_data.dart' hide outfitReferencePresets;
+import 'shared_palette_dialog.dart';
 import 'unified_color_palette.dart';
 import 'object_catalog_data.dart';
 import 'package_keyword_search.dart';
@@ -7225,194 +7226,26 @@ final _clothingColorShades = unifiedPromptColors
     .map((color) => <String>[color.id, color.zh, color.en])
     .toList(growable: false);
 
-List<List<String>> _allClothingColorOptions() => _sortPromptColorOptions(
-    unifiedPromptColors.map((color) => <String>[color.id, color.zh, color.en]));
+final _allColorOptions = unifiedPromptColors
+    .map((color) => <String>[color.id, color.zh, color.en])
+    .toList(growable: false);
+
+List<List<String>> _allClothingColorOptions() => _allColorOptions;
 
 final _promptColorChinese = <String, String>{
   for (final color in unifiedPromptColors) color.en: color.zh,
 };
 
-const _promptColorTypeOrder = <String>[
-  // Black, gray and white.
-  'jet black',
-  'black',
-  'ebony',
-  'off-black',
-  'charcoal',
-  'dark gray',
-  'slate gray',
-  'gray',
-  'pewter',
-  'silver-gray',
-  'silver',
-  'silver-white',
-  'light gray',
-  'white',
-  'ivory',
-  'cream',
-  'beige',
+final _promptColorRanks = {
+  for (final entry in unifiedPromptColors.asMap().entries)
+    entry.value.en: entry.key,
+};
 
-  // Red and pink.
-  'maroon',
-  'burgundy',
-  'dark red',
-  'crimson',
-  'red',
-  'scarlet',
-  'vermilion red',
-  'light red',
-  'red-brown',
-  'red-violet',
-  'coral',
-  'salmon',
-  'dark pink',
-  'rose',
-  'dusty rose',
-  'hot pink',
-  'magenta',
-  'pink',
-  'sakura pink',
-  'light pink',
-  'peach',
-  'rose gold',
+String? _promptColorSortPhraseFromText(String value) =>
+    promptColorWords(value.replaceAll('_', ' ')).firstOrNull;
 
-  // Orange and brown.
-  'dark brown',
-  'coffee',
-  'chocolate',
-  'chestnut',
-  'brown',
-  'caramel brown',
-  'orange-brown',
-  'copper',
-  'orange',
-  'camel',
-  'tan',
-  'light brown',
-  'taupe',
-  'khaki',
-
-  // Yellow and gold.
-  'dark yellow',
-  'mustard yellow',
-  'orange-yellow',
-  'yellow',
-  'golden',
-  'gold',
-  'champagne gold',
-  'blonde',
-  'amber',
-  'lemon yellow',
-  'light yellow',
-
-  // Green.
-  'forest green',
-  'dark green',
-  'olive',
-  'emerald green',
-  'jade green',
-  'green',
-  'grayish-green',
-  'sage green',
-  'yellow-green',
-  'lime',
-  'mint green',
-  'light green',
-
-  // Blue, cyan and aqua.
-  'navy blue-black',
-  'midnight blue',
-  'navy',
-  'dark blue',
-  'cobalt blue',
-  'sapphire blue',
-  'royal blue',
-  'blue',
-  'azure',
-  'silver-blue',
-  'blue-gray',
-  'steel blue',
-  'teal',
-  'turquoise',
-  'aqua',
-  'icy-blue',
-  'sky blue',
-  'light blue',
-  'powder blue',
-  'pastel blue',
-  'two-tone blue',
-
-  // Purple.
-  'dark violet',
-  'dark purple',
-  'purple',
-  'violet',
-  'lavender',
-  'light lavender',
-  'lilac',
-
-  // Mixed colours always stay at the end.
-  'multicolored',
-];
-
-/// Finds the primary colour phrase used to order a colour option.
-///
-/// The earliest phrase wins, so a combined option such as `pink and white`
-/// stays with the pink family. When phrases begin at the same location, the
-/// longest one wins so `light blue` is never reduced to plain `blue`.
-String? _promptColorSortPhraseFromText(String value) {
-  final normalized = value
-      .trim()
-      .toLowerCase()
-      .replaceAll('_', ' ')
-      .replaceAll(RegExp(r'\s+'), ' ');
-  if (normalized.isEmpty) return null;
-
-  String? best;
-  var bestStart = normalized.length + 1;
-  for (final color in _promptColorTypeOrder) {
-    final match = RegExp(
-      r'(^|\s)' + RegExp.escape(color) + r'(?=\s|$)',
-      caseSensitive: false,
-    ).firstMatch(normalized);
-    if (match == null) continue;
-    final start = match.start + (match.group(1)?.length ?? 0);
-    if (start < bestStart ||
-        (start == bestStart && (best == null || color.length > best.length))) {
-      best = color;
-      bestStart = start;
-    }
-  }
-  return best;
-}
-
-int _promptColorSortIndex(String? color) {
-  if (color == null) return _promptColorTypeOrder.length;
-  final index = _promptColorTypeOrder.indexOf(color);
-  return index < 0 ? _promptColorTypeOrder.length : index;
-}
-
-int _comparePromptColorText(String first, String second) {
-  final firstIndex =
-      _promptColorSortIndex(_promptColorSortPhraseFromText(first));
-  final secondIndex =
-      _promptColorSortIndex(_promptColorSortPhraseFromText(second));
-  final colorCompare = firstIndex.compareTo(secondIndex);
-  if (colorCompare != 0) return colorCompare;
-  return first.toLowerCase().compareTo(second.toLowerCase());
-}
-
-List<List<String>> _sortPromptColorOptions(
-  Iterable<List<String>> source,
-) {
-  final options = source.map((option) => List<String>.from(option)).toList();
-  options.sort((first, second) {
-    final firstEnglish = first.length >= 3 ? first[2] : first.first;
-    final secondEnglish = second.length >= 3 ? second[2] : second.first;
-    return _comparePromptColorText(firstEnglish, secondEnglish);
-  });
-  return options;
-}
+int _promptColorSortIndex(String? color) =>
+    _promptColorRanks[color] ?? _promptColorRanks.length;
 
 final _promptColorValues = <String, Color>{
   for (final color in unifiedPromptColors) color.en: Color(color.argb),
@@ -7426,9 +7259,7 @@ List<TagItem> _clothingColorTags(
   String conflictGroup, {
   bool adult = false,
 }) {
-  return _sortPromptColorOptions(
-    _clothingColors.map((color) => [color[0], color[1], color[0]]),
-  )
+  return _clothingColors
       .map((color) => _tag(
             '${prefix}_${color[0]}',
             group,
@@ -7453,9 +7284,7 @@ List<TagItem> _missingLegacyClothingColorTags() {
     'yellow',
     'multicolored',
   };
-  return _sortPromptColorOptions(
-    _clothingColors.map((color) => [color[0], color[1], color[0]]),
-  )
+  return _clothingColors
       .where((color) => !existingColors.contains(color[0]))
       .map((color) => _tag(
             'clothing_color_${color[0]}',
@@ -7475,9 +7304,7 @@ List<TagItem> _eyeColorTags() {
     'red': 'trait_red_eyes',
     'purple': 'trait_purple_eyes',
   };
-  return _sortPromptColorOptions(
-    _clothingColors.map((color) => [color[0], color[1], color[0]]),
-  )
+  return _clothingColors
       .map((color) => _tag(
             legacyIds[color[0]] ?? 'eye_color_${color[0]}',
             '眼睛',
@@ -7497,7 +7324,7 @@ List<TagItem> _clothingColorShadeTags(
   String conflictGroup, {
   bool adult = false,
 }) {
-  return _sortPromptColorOptions(_clothingColorShades)
+  return _clothingColorShades
       .map((color) => _tag(
             '${prefix}_${color[0]}',
             group,
@@ -10572,6 +10399,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
   Map<String, TagItem>? _tagByIdCache;
   Map<String, TagItem>? _tagByEnglishCache;
   Map<String, List<TagItem>>? _tagsByGroupCache;
+  final _clothingColorsByGroup = <String, Map<String, TagItem>>{};
   Map<String, List<TagItem>>? _scenesByPickerGroupCache;
   List<TagItem>? _breastPickerTagsCache;
   Map<String, List<TagItem>>? _clothingBasesByDisplayGroupCache;
@@ -11431,6 +11259,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
     _tagByIdCache = null;
     _tagByEnglishCache = null;
     _tagsByGroupCache = null;
+    _clothingColorsByGroup.clear();
     _scenesByPickerGroupCache = null;
     _breastPickerTagsCache = null;
     _clothingBasesByDisplayGroupCache = null;
@@ -12890,34 +12719,20 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
     return null;
   }
 
-  static final _clothingColorNames =
-      unifiedPromptColors.map((color) => color.en).toList(growable: false);
+  static final _hairWithColor = RegExp(
+      r'\b(?:' + promptColorPattern + r')\s+hair\b');
+  static final _hairWithColorAndLength = RegExp(
+      r'\b(?:' + promptColorPattern +
+      r')\s+(?:close-cropped|cropped|very\s+short|very\s+long|waist-length|long|medium|short)\s+hair\b');
+  static final _eyesWithColor = RegExp(
+      r'\b(?:' + promptColorPattern + r')\s+eyes?\b');
+  static final _leadingColor = RegExp(
+      r'^(?:' + promptColorPattern + r')(?=\s|$)');
+  static final _chineseColorNames = _promptColorChinese.values.toSet().toList()
+    ..sort((a, b) => b.length.compareTo(a.length));
 
-  List<String> _clothingColorWords(TagItem tag) {
-    final value = tag.en.trim().toLowerCase();
-    final matches = <_ColorMatch>[];
-    for (final color in _clothingColorNames) {
-      final match = RegExp(
-        r'(^|\s)' + RegExp.escape(color) + r'(?=\s|$)',
-      ).firstMatch(value);
-      if (match == null) continue;
-      matches.add(_ColorMatch(
-        color,
-        match.start + (match.group(1)?.length ?? 0),
-      ));
-    }
-    matches.sort((a, b) {
-      final start = a.start.compareTo(b.start);
-      return start == 0 ? b.word.length.compareTo(a.word.length) : start;
-    });
-    return matches
-        .where((match) => !matches.any((other) =>
-            other.word.length > match.word.length &&
-            other.start <= match.start &&
-            other.start + other.word.length >= match.start + match.word.length))
-        .map((match) => match.word)
-        .toList();
-  }
+  List<String> _clothingColorWords(TagItem tag) =>
+      promptColorWords(tag.en).toSet().toList(growable: false);
 
   String? _clothingColorWord(TagItem tag) {
     final words = _clothingColorWords(tag);
@@ -12974,14 +12789,21 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
     return null;
   }
 
+  Map<String, TagItem> _clothingColorsForGroup(String group) =>
+      _clothingColorsByGroup.putIfAbsent(group, () {
+        final colors = <String, TagItem>{};
+        for (final tag in _tagsByGroup[group] ?? const <TagItem>[]) {
+          if (!_isColorPickerTag(tag)) continue;
+          final key = _clothingColorChoiceKey(tag);
+          // Preserve the first matching ID, including legacy catalogue entries.
+          if (key.isNotEmpty) colors.putIfAbsent(key, () => tag);
+        }
+        return colors;
+      });
+
   TagItem? _matchingClothingColorKeyForGroup(String? group, String colorKey) {
     if (group == null || colorKey.isEmpty) return null;
-    for (final tag in _tagsByGroup[group] ?? const <TagItem>[]) {
-      if (_isColorPickerTag(tag) && _clothingColorChoiceKey(tag) == colorKey) {
-        return tag;
-      }
-    }
-    return null;
+    return _clothingColorsForGroup(group)[colorKey];
   }
 
   List<TagItem> _outfitPaletteBasesForPerson(int personIndex) {
@@ -13034,45 +12856,33 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
     });
   }
 
-  List<TagItem> _outfitPaletteColorChoices(int personIndex) {
-    final choices = <TagItem>[];
-    final seen = <String>{};
-    final bases = _outfitPaletteTargetBasesForPerson(personIndex);
+  List<TagItem> _outfitPaletteColorChoices(int personIndex,
+      {List<TagItem>? targetBases}) {
+    final bases = targetBases ?? _outfitPaletteTargetBasesForPerson(personIndex);
+    final groups = <String>{};
     for (final base in bases) {
-      for (final group in [
-        _clothingColorGroupForBase(base),
-        _clothingTrimColorGroupForBase(base),
-      ].whereType<String>()) {
-        for (final tag in _tagsByGroup[group] ?? const <TagItem>[]) {
-          if (!_isColorPickerTag(tag)) continue;
-          if (seen.add(_clothingColorChoiceKey(tag))) choices.add(tag);
-        }
-      }
+      final main = _clothingColorGroupForBase(base);
+      final trim = _clothingTrimColorGroupForBase(base);
+      if (main == null || trim == null) return const <TagItem>[];
+      groups.add(main);
+      groups.add(trim);
     }
-    // A palette must be applicable to every currently selected item.  Showing
-    // only the common colour choices prevents a partial outfit recolour where
-    // a colour exists for a top but not, for example, the selected shoes.
-    choices.removeWhere((choice) {
-      final key = _clothingColorChoiceKey(choice);
-      return bases.any((base) =>
-          _matchingClothingColorKeyForGroup(
-                _clothingColorGroupForBase(base),
-                key,
-              ) ==
-              null ||
-          _matchingClothingColorKeyForGroup(
-                _clothingTrimColorGroupForBase(base),
-                key,
-              ) ==
-              null);
-    });
+    if (groups.isEmpty) return const <TagItem>[];
+    // Every usable colour must exist in the first group and in all the
+    // other main and trim groups. Reuse the first group's original tag IDs.
+    final first = _clothingColorsForGroup(groups.first);
+    final others = groups.skip(1).map(_clothingColorsForGroup).toList();
+    final choices = [
+      for (final entry in first.entries)
+        if (others.every((colors) => colors.containsKey(entry.key))) entry.value,
+    ];
     choices.sort(_compareColorPickerTags);
     return choices;
   }
 
-  TagItem? _outfitPaletteChoiceForKey(int personIndex, String colorKey) {
+  TagItem? _outfitPaletteChoiceForKey(List<TagItem> choices, String colorKey) {
     if (colorKey.isEmpty) return null;
-    for (final choice in _outfitPaletteColorChoices(personIndex)) {
+    for (final choice in choices) {
       if (_clothingColorChoiceKey(choice) == colorKey) return choice;
     }
     return null;
@@ -14012,7 +13822,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
     if (color == null) return null;
     // Built-in and catalogued hair-colour entries both count here. The latter
     // includes character-specific colours that are not in the clothing palette.
-    return tag.group == '髮色' || _clothingColorNames.contains(color)
+    return tag.group == '髮色' || _promptColorChinese.containsKey(color)
         ? color
         : null;
   }
@@ -14323,22 +14133,13 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
   String _withoutLeadingPromptColor(String value) {
     final cleaned = _cleanTag(value);
     final lower = cleaned.toLowerCase();
-    final colors = [..._clothingColorNames]
-      ..sort((a, b) => b.length.compareTo(a.length));
-    for (final color in colors) {
-      if (lower == color) return '';
-      if (lower.startsWith('$color ')) {
-        return cleaned.substring(color.length).trim();
-      }
-    }
-    return cleaned;
+    final match = _leadingColor.firstMatch(lower);
+    return match == null ? cleaned : cleaned.substring(match.end).trim();
   }
 
   String _withoutLeadingChineseColor(String value) {
     final cleaned = value.trim();
-    final colors = _promptColorChinese.values.toSet().toList()
-      ..sort((a, b) => b.length.compareTo(a.length));
-    for (final color in colors) {
+    for (final color in _chineseColorNames) {
       if (cleaned == color) return '';
       if (cleaned.startsWith(color)) {
         return cleaned.substring(color.length).trim();
@@ -17162,22 +16963,14 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
   Set<String> _traitOverrideGroups(String en) {
     final value = en.trim().toLowerCase();
     final groups = <String>{};
-    final hasHairColor = _clothingColorNames.any((color) =>
-        RegExp(r'\b' + RegExp.escape(color) + r'\s+hair\b').hasMatch(value) ||
-        RegExp(r'\b' +
-                RegExp.escape(color) +
-                r'\s+(?:close-cropped|cropped|very\s+short|very\s+long|waist-length|long|medium|short)\s+hair\b')
-            .hasMatch(value));
+    final hasColoredHairLength = _hairWithColorAndLength.hasMatch(value);
+    final hasHairColor = hasColoredHairLength || _hairWithColor.hasMatch(value);
     if (hasHairColor) {
       groups.add('hair_color');
     }
     final hasHairLength = RegExp(
             r'\b(close-cropped|cropped|very\s+short|very\s+long|waist-length|long|medium|short)\s+(?:[a-z-]+\s+)?hair\b')
         .hasMatch(value);
-    final hasColoredHairLength = _clothingColorNames.any((color) => RegExp(r'\b' +
-            RegExp.escape(color) +
-            r'\s+(?:close-cropped|cropped|very\s+short|very\s+long|waist-length|long|medium|short)\s+hair\b')
-        .hasMatch(value));
     if (hasHairLength || hasColoredHairLength) {
       groups.add('hair_length');
     }
@@ -17186,8 +16979,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
         .hasMatch(value)) {
       groups.add('hair_style');
     }
-    final eyeColorPattern = _clothingColorNames.map(RegExp.escape).join('|');
-    if (RegExp(r'\b(?:' + eyeColorPattern + r')\s+eyes?\b').hasMatch(value)) {
+    if (_eyesWithColor.hasMatch(value)) {
       groups.add('eye_color');
     }
     if (RegExp(
@@ -20206,54 +19998,14 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
                 : _isAnimalFootTypeTag(type)
                     ? _animalFootColorGroup
                     : _wingColorGroup;
-    final colors =
-        _allTags.where((tag) => tag.group == colorGroup).where((tag) {
-      final words = _clothingColorWords(tag);
-      return words.isNotEmpty &&
-          words.every((word) => _reverseKeyContainsPhrase(key, word));
-    }).toList()
-          ..sort((a, b) {
-            final aPrefix = _englishTagKey(_clothingColorPrefix(a));
-            final bPrefix = _englishTagKey(_clothingColorPrefix(b));
-            final aIndex = key.indexOf(aPrefix);
-            final bIndex = key.indexOf(bPrefix);
-            if (aIndex != bIndex) return aIndex.compareTo(bIndex);
-            return bPrefix.length.compareTo(aPrefix.length);
-          });
+    final colors = _reverseOrderedColorWords(key)
+        .map((word) => _reverseColorTagForGroup(colorGroup, word))
+        .whereType<TagItem>();
     return [type, ...colors.take(2)];
   }
 
-  List<String> _reverseOrderedColorWords(String key) {
-    final matches = <_ColorMatch>[];
-    for (final color in _clothingColorNames) {
-      final expression = RegExp(
-        r'(^|\s)' + RegExp.escape(color) + r'(?=\s|$)',
-      );
-      for (final match in expression.allMatches(key)) {
-        matches.add(_ColorMatch(
-          color,
-          match.start + (match.group(1)?.length ?? 0),
-        ));
-      }
-    }
-    matches.sort((left, right) {
-      final position = left.start.compareTo(right.start);
-      return position == 0
-          ? right.word.length.compareTo(left.word.length)
-          : position;
-    });
-    final colors = <String>[];
-    for (final match in matches) {
-      final isCovered = matches.any((other) =>
-          other.word.length > match.word.length &&
-          other.start <= match.start &&
-          other.start + other.word.length >= match.start + match.word.length);
-      if (!isCovered && !colors.contains(match.word)) {
-        colors.add(match.word);
-      }
-    }
-    return colors;
-  }
+  List<String> _reverseOrderedColorWords(String key) =>
+      promptColorWords(key).toSet().toList(growable: false);
 
   TagItem? _reverseColorTagForGroup(String? group, String color) {
     if (group == null) return null;
@@ -25906,6 +25658,16 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
   }) {
     final colorWord = _clothingColorWord(tag);
     final tone = _pickerLayerTone(tag.group);
+    const gradients = {
+      'multicolored': LinearGradient(colors: [
+        Color(0xffef4444), Color(0xfffacc15), Color(0xff22c55e),
+        Color(0xff3b82f6), Color(0xffa855f7),
+      ]),
+      'purple-green': LinearGradient(
+          colors: [Color(0xff9944df), Color(0xff33c878)]),
+      'two-tone blue': LinearGradient(
+          colors: [Color(0xff93c5fd), Color(0xff1d4ed8)]),
+    };
     final swatch = SizedBox(
       width: 32,
       height: 32,
@@ -25917,20 +25679,8 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
             height: 28,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: colorWord == 'multicolored'
-                  ? null
-                  : _promptColorValues[colorWord],
-              gradient: colorWord == 'multicolored'
-                  ? const LinearGradient(
-                      colors: [
-                        Color(0xffef4444),
-                        Color(0xfffacc15),
-                        Color(0xff22c55e),
-                        Color(0xff3b82f6),
-                        Color(0xffa855f7),
-                      ],
-                    )
-                  : null,
+              color: _promptColorValues[colorWord],
+              gradient: gradients[colorWord],
               border: Border.all(
                 color: selected ? const Color(0xffffffff) : _buttonBorder,
                 width: selected ? 2 : 1,
@@ -26009,80 +25759,24 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
     for (final choice in choices) {
       byColor.putIfAbsent(_clothingColorChoiceKey(choice), () => choice);
     }
-    final options = _allClothingColorOptions()
-        .where((color) => byColor.containsKey(color[2]))
-        .toList();
-    var query = '';
     await showDialog<void>(
       context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (dialogContext, refresh) => AlertDialog(
-          title: Text('共用色表 · $title'),
-          content: SizedBox(
-            width: 680,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  decoration: const InputDecoration(
-                    prefixIcon: Icon(Icons.search),
-                    hintText: '搜尋顏色 · Search colours',
-                  ),
-                  onChanged: (value) =>
-                      refresh(() => query = value.trim().toLowerCase()),
-                ),
-                const SizedBox(height: 8),
-                Flexible(
-                  child: SingleChildScrollView(
-                    child: Wrap(
-                      spacing: 5,
-                      runSpacing: 8,
-                      children: [
-                        for (final color in options)
-                          if (query.isEmpty ||
-                              color[1].toLowerCase().contains(query) ||
-                              color[2].toLowerCase().contains(query))
-                            SizedBox(
-                              width: 94,
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  _colorTagChip(
-                                    byColor[color[2]]!,
-                                    personIndex: null,
-                                    selected:
-                                        selectedOrder(byColor[color[2]]!) > 0,
-                                    colorOrder:
-                                        selectedOrder(byColor[color[2]]!),
-                                    onTap: () async {
-                                      await onSelect(byColor[color[2]]!);
-                                      if (!dialogContext.mounted) return;
-                                      if (closeOnSelect) {
-                                        Navigator.pop(dialogContext);
-                                      } else {
-                                        refresh(() {});
-                                      }
-                                    },
-                                  ),
-                                  Text('${color[1]} · ${color[2]}',
-                                      textAlign: TextAlign.center,
-                                      style: const TextStyle(fontSize: 10)),
-                                ],
-                              ),
-                            ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.pop(dialogContext),
-                child: const Text('完成 · Done')),
-          ],
-        ),
+      builder: (_) => SharedPaletteDialog(
+        title: title,
+        available: byColor.keys.toSet(),
+        closeOnSelect: closeOnSelect,
+        onSelect: (color) => onSelect(byColor[color.en]!),
+        buildSwatch: (color, select) {
+          final tag = byColor[color.en]!;
+          final order = selectedOrder(tag);
+          return _colorTagChip(
+            tag,
+            personIndex: null,
+            selected: order > 0,
+            colorOrder: order,
+            onTap: select,
+          );
+        },
       ),
     );
   }
@@ -26253,11 +25947,11 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
     }
     final slot = _personSlots[personIndex];
     final targetBases = _outfitPaletteTargetBasesForPerson(personIndex);
-    final choices = _outfitPaletteColorChoices(personIndex);
-    final main =
-        _outfitPaletteChoiceForKey(personIndex, slot.outfitPaletteMainColorKey);
+    final choices =
+        _outfitPaletteColorChoices(personIndex, targetBases: targetBases);
+    final main = _outfitPaletteChoiceForKey(choices, slot.outfitPaletteMainColorKey);
     final secondary = _outfitPaletteChoiceForKey(
-      personIndex,
+      choices,
       slot.outfitPaletteSecondaryColorKey,
     );
     final baseLabels = targetBases.map((base) => base.zh).toSet().toList();
@@ -31115,7 +30809,9 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
                       subtitle: const Text('可指定套用部位；其他部位保留原本配色',
                           style: TextStyle(fontSize: 12)),
                       childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                      children: [_outfitPaletteTable(index)],
+                      children: [
+                        Builder(builder: (_) => _outfitPaletteTable(index)),
+                      ],
                     ),
                   ),
                   _clothingPromptWeightControl(index),
@@ -35585,11 +35281,4 @@ void main() {
       home: const PromptBuilderApp(),
     ),
   );
-}
-
-class _ColorMatch {
-  const _ColorMatch(this.word, this.start);
-
-  final String word;
-  final int start;
 }

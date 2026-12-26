@@ -50,6 +50,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(panel);
     await tester.pumpAndSettle();
+    final category = find.widgetWithText(ChoiceChip, '幻想／東方');
+    tester.widget<ChoiceChip>(category).onSelected!(true);
+    await tester.pumpAndSettle();
     final first = find.byKey(
         const ValueKey('outfit-color:0:eastern_fantasy_festival_red_white:0'));
     expect(first, findsOneWidget);
