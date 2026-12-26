@@ -1062,6 +1062,8 @@ final List<CatalogTagData> clothingTaxonomyTags = <CatalogTagData>[
         ('束腰', 'corset'),
         ('睡裙', 'nightgown'),
         ('連身式情趣內衣', 'teddy'),
+        ('貓咪造型內衣', 'cat lingerie'),
+        ('新娘內衣', 'bridal lingerie'),
       ],
       adult: true),
   ..._garments(
@@ -1074,6 +1076,12 @@ final List<CatalogTagData> clothingTaxonomyTags = <CatalogTagData>[
         ('無肩帶胸罩', 'strapless bra'),
         ('無罩杯胸罩', 'cupless bra'),
         ('蕾絲胸罩', 'lace bra'),
+        ('蕾絲滾邊胸罩', 'lace-trimmed bra'),
+        ('荷葉邊胸罩', 'frilled bra'),
+        ('緞面胸罩', 'satin bra'),
+        ('黏貼式胸罩', 'adhesive bra'),
+        ('迷你胸罩', 'micro bra'),
+        ('網眼胸罩', 'fishnet bra'),
       ],
       adult: true),
   ..._garments(
@@ -1086,6 +1094,10 @@ final List<CatalogTagData> clothingTaxonomyTags = <CatalogTagData>[
         ('細帶丁字褲', 'g-string'),
         ('珍珠丁字褲', 'pearl thong'),
         ('開襠內褲', 'crotchless panties'),
+        ('蕾絲滾邊內褲', 'lace-trimmed panties'),
+        ('荷葉邊內褲', 'frilled panties'),
+        ('緞面內褲', 'satin panties'),
+        ('細帶內褲', 'string panties'),
       ],
       adult: true),
   ..._garments('襪子', 'socks', const [

@@ -3,12 +3,14 @@ import 'package:betterwaifu_prompt_builder/expanded_scene_data.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('one hundred bilingual scenes are unique and have valid categories', () {
-    expect(expandedScenes, hasLength(100));
-    expect(expandedScenes.map((scene) => scene.id).toSet(), hasLength(100));
+  test('bilingual scenes are unique and have valid categories', () {
+    final count = expandedScenes.length;
+    expect(
+        expandedScenes.where((s) => s.category == 'celestial'), hasLength(16));
+    expect(expandedScenes.map((scene) => scene.id).toSet(), hasLength(count));
     expect(expandedScenes.map((scene) => scene.en.toLowerCase()).toSet(),
-        hasLength(100));
-    expect(expandedScenes.map((scene) => scene.zh).toSet(), hasLength(100));
+        hasLength(count));
+    expect(expandedScenes.map((scene) => scene.zh).toSet(), hasLength(count));
     final existing =
         supplementalTags.map((tag) => tag.en.toLowerCase().trim()).toSet();
     for (final scene in expandedScenes) {
@@ -22,8 +24,8 @@ void main() {
       expect(existing, isNot(contains(scene.en.toLowerCase().trim())),
           reason: scene.id);
     }
-    expect(expandedScenes.where((scene) => scene.indoor), hasLength(50));
-    expect(expandedScenes.where((scene) => !scene.indoor), hasLength(50));
+    expect(expandedScenes.where((scene) => scene.indoor), hasLength(58));
+    expect(expandedScenes.where((scene) => !scene.indoor), hasLength(58));
   });
 
   test('existing indoor and outdoor places receive useful categories', () {

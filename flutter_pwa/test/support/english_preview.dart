@@ -9,6 +9,12 @@ Future<void> openEnglishPreview(WidgetTester tester) async {
     if (output.evaluate().isEmpty) {
       output = find.byKey(const ValueKey('home-navigation-output'));
     }
+    // A long search can scroll the home navigation out of the lazy list.
+    if (output.evaluate().isEmpty) {
+      final page = tester.widget<ListView>(find.byType(ListView).first);
+      page.controller!.jumpTo(0);
+      await tester.pumpAndSettle();
+    }
     await tester.ensureVisible(output);
     await tester.tap(output);
     await tester.pumpAndSettle();

@@ -82,10 +82,7 @@ void main() {
     expect(firstIds.toSet().intersection(contextIds), isEmpty);
     expect(saved()['personSlots'][0]['originalCharacterEn'], 'Custom Hero');
 
-    final personDropdown = find.byWidgetPredicate((widget) =>
-        widget is DropdownButton<int> && widget.value == 0);
-    expect(personDropdown, findsOneWidget);
-    tester.widget<DropdownButton<int>>(personDropdown).onChanged!(1);
+    await tester.tap(find.byKey(const ValueKey('search-person-1')));
     await tester.pumpAndSettle();
     tester.widget<ListTile>(classOutfit).onTap!();
     await tester.pump(const Duration(milliseconds: 300));
@@ -96,9 +93,7 @@ void main() {
     expect(otherIds.toSet().intersection(contextIds), isEmpty);
     expect(saved()['personSlots'][1]['characterId'], 'saa_elsword_rena');
 
-    final ownerDropdown = find.byWidgetPredicate((widget) =>
-        widget is DropdownButton<int> && widget.value == 1);
-    tester.widget<DropdownButton<int>>(ownerDropdown).onChanged!(2);
+    await tester.tap(find.byKey(const ValueKey('search-person-2')));
     await tester.pumpAndSettle();
     tester.widget<ListTile>(classOutfit).onTap!();
     await tester.pump(const Duration(milliseconds: 300));

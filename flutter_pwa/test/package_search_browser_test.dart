@@ -14,6 +14,13 @@ import 'support/workspace_choice.dart';
 import 'support/english_preview.dart';
 
 void main() {
+  // Each web test starts a new fake clock. Start a fresh frame timestamp
+  // epoch as well so animations never inherit the previous test's time.
+  setUp(() {
+    TestWidgetsFlutterBinding.ensureInitialized().resetEpoch();
+    html.window.localStorage.remove('betterwaifu_prompt_builder_state_v1');
+  });
+
   testWidgets('mobile pose search shows Chinese details before applying',
       (tester) async {
     final oldHandler = FlutterError.onError;

@@ -22,6 +22,7 @@ import 'elsword_job_outfit_data.dart';
 import 'expanded_scene_data.dart';
 import 'expanded_tag_data.dart';
 import 'expression_catalog_data.dart';
+import 'featured_tag_data.dart';
 import 'hair_style_package_data.dart';
 import 'outfit_reference_catalog.dart';
 import 'outfit_reference_data.dart' hide outfitReferencePresets;
@@ -44,6 +45,19 @@ enum _SearchScope {
   const _SearchScope(this.label);
 
   final String label;
+}
+
+enum _QuickTags {
+  recent('最近使用', Icons.history),
+  selected('已選標籤', Icons.checklist),
+  cute('可愛', Icons.favorite_border),
+  lighting('光影', Icons.wb_twilight),
+  background('背景', Icons.wallpaper),
+  lingerie('+18 內著', Icons.checkroom);
+
+  const _QuickTags(this.label, this.icon);
+  final String label;
+  final IconData icon;
 }
 
 typedef _PoseSearchItem = ({PromptPackageData package, bool shared});
@@ -372,6 +386,7 @@ const _sceneLightingGroup = '光影效果';
 const _sceneAtmosphereGroup = '畫面氛圍';
 const _sceneEffectPickerGroups = <String>{
   _sceneEffectsGroup,
+  patternedBackgroundGroup,
   _sceneDecorationGroup,
   _sceneStyleGroup,
   _sceneLightingGroup,
@@ -10478,6 +10493,9 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
   late final List<TagItem> _supplemental = [
     ...supplementalTags,
     ...expressionCatalogTags,
+    ...cuteTags,
+    ...lightingTags,
+    ...backgroundTags,
     ...expandedPromptTags,
     ...objectCatalogTags,
     ...elswordJobWeaponTags,
@@ -10555,6 +10573,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
   Map<String, TagItem>? _tagByEnglishCache;
   Map<String, List<TagItem>>? _tagsByGroupCache;
   Map<String, List<TagItem>>? _scenesByPickerGroupCache;
+  List<TagItem>? _breastPickerTagsCache;
   Map<String, List<TagItem>>? _clothingBasesByDisplayGroupCache;
   Set<String>? _hiddenTaxonomyDuplicateIdsCache;
   List<TagItem>? _allClothingWearTagsCache;
@@ -10604,6 +10623,8 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
   final Map<int, String> _remoteLookupErrors = <int, String>{};
   final List<PersonSlot> _personSlots = <PersonSlot>[PersonSlot()];
   final List<String> _recentCharacterIds = <String>[];
+  static const _recentTagLimit = 20;
+  final _recentTagIds = <String>[];
   final List<Preset> _presets = <Preset>[];
   final List<PromptCombination> _combinations = <PromptCombination>[];
   final List<_AnimationBeat> _animationBeats = <_AnimationBeat>[
@@ -10634,6 +10655,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
   final Map<int, GlobalKey> _stepKeys = <int, GlobalKey>{};
   final GlobalKey _pageScrollKey = GlobalKey(debugLabel: 'page-scroll');
   final GlobalKey _outputKey = GlobalKey(debugLabel: 'prompt-output');
+  final GlobalKey _quickResultsKey = GlobalKey(debugLabel: 'quick-results');
   final ScrollController _pageScrollController = ScrollController();
   final TextEditingController _search = TextEditingController();
   final TextEditingController _globalTagSearch = TextEditingController();
@@ -10689,7 +10711,8 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
   int _stepScrollTicket = 0;
   static const double _basePageBottomPadding = 24;
   double _pageBottomPadding = _basePageBottomPadding;
-  String _globalTagQuery = '';
+  final _globalTagQuery = ValueNotifier('');
+  _QuickTags? _quickTags;
   _SearchScope _globalSearchScope = _SearchScope.all;
   bool _showAdult = false;
   bool _isPreparingCatalog = true;
@@ -11402,11 +11425,14 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
 
   void _invalidateTagCaches() {
     _allTagsCache = null;
+    _searchIndex = null;
+    _lastSearch = null;
     _sortMetadataCache = null;
     _tagByIdCache = null;
     _tagByEnglishCache = null;
     _tagsByGroupCache = null;
     _scenesByPickerGroupCache = null;
+    _breastPickerTagsCache = null;
     _clothingBasesByDisplayGroupCache = null;
     _hiddenTaxonomyDuplicateIdsCache = null;
     _allClothingWearTagsCache = null;
@@ -11685,6 +11711,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
       _indoorSceneGroup: 70,
       _outdoorSceneGroup: 70,
       _outdoorTimeGroup: 71,
+      patternedBackgroundGroup: 71,
       _cameraFramingGroup: 72,
       _cameraFaceFocusGroup: 73,
       _cameraFocusGroup: 74,
@@ -15424,7 +15451,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
     _globalSearchDebounce?.cancel();
     _globalSearchDebounce = Timer(const Duration(milliseconds: 140), () {
       if (!mounted) return;
-      setState(() => _globalTagQuery = value);
+      _globalTagQuery.value = value;
     });
   }
 
@@ -15576,6 +15603,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
     _search.removeListener(_scheduleSearchRefresh);
     _search.dispose();
     _globalTagSearch.dispose();
+    _globalTagQuery.dispose();
     _extraPositive.dispose();
     _customScene.dispose();
     _sharedPoseExtra.dispose();
@@ -16171,6 +16199,13 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
       _recentCharacterIds.addAll(
         (data['recentCharacterIds'] as List? ?? []).map((id) => '$id'),
       );
+      final recent = data['recentTagIds'];
+      if (recent is List) {
+        _recentTagIds.addAll(recent.whereType<String>()
+            .map((id) => restoredTagRedirects[id] ?? id)
+            .toSet()
+            .take(_recentTagLimit));
+      }
       _presets.addAll(
         (data['presets'] as List? ?? []).map(
           (item) => Preset.fromJson(Map<String, dynamic>.from(item as Map)),
@@ -16482,6 +16517,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
             _originalCharacterPresets.map((item) => item.toJson()).toList(),
         'personSlots': _personSlots.map((item) => item.toJson()).toList(),
         'recentCharacterIds': _recentCharacterIds,
+        'recentTagIds': _recentTagIds.toList(),
         'presets': _presets.map((preset) => preset.toJson()).toList(),
         'combinations':
             _combinations.map((combination) => combination.toJson()).toList(),
@@ -16568,6 +16604,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
     _originalCharacterPresets.clear();
     _personSlots.clear();
     _recentCharacterIds.clear();
+    _recentTagIds.clear();
     _presets.clear();
     _combinations.clear();
     _animationBeats.clear();
@@ -19481,6 +19518,12 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
     _autoFurryIdentityForPerson.remove(personIndex);
   }
 
+  void _rememberTag(TagItem tag) {
+    _recentTagIds.remove(tag.id);
+    _recentTagIds.insert(0, tag.id);
+    if (_recentTagIds.length > _recentTagLimit) _recentTagIds.removeLast();
+  }
+
   Future<void> _toggle(TagItem tag, {int? personIndex}) async {
     if (personIndex != null && _physicalTraitColorGroups.contains(tag.group)) {
       await _togglePhysicalTraitColor(tag, personIndex);
@@ -19591,6 +19634,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
         _removeOrphanedClothingConfiguration(targetIds, replacement);
       }
       targetIds.add(tag.id);
+      _rememberTag(tag);
       if (_isClothingBaseTag(tag)) {
         // An old colour can be stored before a lower-body garment is chosen.
         // Apply its migration when a compatible garment is selected later.
@@ -19646,6 +19690,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
           orderedIds.removeLast();
         }
         targetIds.add(tag.id);
+        _rememberTag(tag);
         orderedIds.add(tag.id);
       }
       if (orderedIds.isEmpty) {
@@ -19710,6 +19755,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
       });
       orderedIds.add(tag.id);
       targetIds.add(tag.id);
+      _rememberTag(tag);
       slot.hairGradientColorIds = orderedIds.take(2).toList();
       _syncHairGradientColorIds(personIndex, targetIds);
       final character = _characterForNew(slot);
@@ -26677,9 +26723,14 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
         ? _tagsForPickerGroups(groups)
         : _tagsForPickerGroup(pickerGroup);
     _allTags;
+    // These aliases span several catalog groups. Keep their catalog order,
+    // but avoid rescanning the entire catalog for each category summary.
+    final breastPickerTags = _breastPickerTagsCache ??= _allTags
+        .where((tag) => _breastPickerGroupForTag(tag) != null)
+        .toList(growable: false);
     final pickerTags = <TagItem>{
       ...basePickerTags,
-      ..._allTags.where((tag) {
+      ...breastPickerTags.where((tag) {
         final mappedGroup = _breastPickerGroupForTag(tag);
         return mappedGroup != null &&
             (searchAcrossGroups
@@ -26687,9 +26738,6 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
                 : mappedGroup == pickerGroup);
       }),
     }.toList();
-    final pickerTagIds = searchAcrossGroups
-        ? pickerTags.map((tag) => tag.id).toSet()
-        : const <String>{};
     final hiddenTaxonomyIds = _hiddenTaxonomyDuplicateIdsCache!;
     final activeWearPickerSlot =
         activeGroup == null ? null : _clothingWearPickerSlot(activeGroup);
@@ -26770,9 +26818,8 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
               breastCategoryMatch ||
               staticFaceAppearanceMatch ||
               objectInteractionMatch;
-      final inGroup = searchAcrossGroups
-          ? pickerTagIds.contains(tag.id)
-          : (groups.contains(tag.group) ||
+      final inGroup = searchAcrossGroups ||
+          (groups.contains(tag.group) ||
                   objectInPickerGroups ||
                   sceneInPickerGroups ||
                   equipmentArmorInPickerGroups ||
@@ -27755,18 +27802,22 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
     final searchScopeGroups = searchGroups ?? groups;
     final pickerQueryKey = _pickerQueryKey(searchScopeGroups, personIndex);
     final tagQuery = _pickerTagQueries[pickerQueryKey] ?? '';
-    final visible = _stepVisibleTags(searchScopeGroups,
-        queryText: tagQuery,
-        activeGroup: currentGroup,
-        personIndex: personIndex,
-        searchAllGroups: tagQuery.isNotEmpty);
-    final allInCurrentGroup = _stepVisibleTags(
+    // A collapsed picker only needs its summaries. Share the expanded
+    // group's list with its summary and the unfiltered options.
+    late final allInCurrentGroup = _stepVisibleTags(
       groups,
       queryText: '',
       activeGroup: currentGroup,
       personIndex: personIndex,
     );
-    final allInPickerGroups = _stepVisibleTags(
+    late final visible = tagQuery.isEmpty && searchGroups == null
+        ? allInCurrentGroup
+        : _stepVisibleTags(searchScopeGroups,
+            queryText: tagQuery,
+            activeGroup: currentGroup,
+            personIndex: personIndex,
+            searchAllGroups: tagQuery.isNotEmpty);
+    late final allInPickerGroups = _stepVisibleTags(
       searchScopeGroups,
       queryText: '',
       activeGroup: null,
@@ -27775,36 +27826,32 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
     );
     final selectedIds =
         personIndex == null ? _selectedIds : _personTagIds(personIndex);
-    final selectedInCurrentGroup =
+    late final selectedInCurrentGroup =
         allInCurrentGroup.where((tag) => selectedIds.contains(tag.id)).toList();
+    late final selectedPersonTags = personIndex == null
+        ? const <TagItem>[]
+        : _selectedTagsForPerson(personIndex);
     List<TagItem> selectedSummaryTagsForGroup(String group) {
-      final direct = _stepVisibleTags(
-        groups,
-        queryText: '',
-        activeGroup: group,
-        personIndex: personIndex,
-      ).where((tag) => selectedIds.contains(tag.id)).toList();
+      if (selectedIds.isEmpty) return const <TagItem>[];
       final clothingScope =
           personIndex == null ? null : _clothingScopeForPickerGroup(group);
       if (clothingScope == null ||
           _clothingAccessoryPickerGroups.contains(group) ||
           !_clothingGarmentPickerGroups.contains(group)) {
-        return direct;
+        if (group == currentGroup) return selectedInCurrentGroup;
+        return _stepVisibleTags(
+          groups,
+          queryText: '',
+          activeGroup: group,
+          personIndex: personIndex,
+        ).where((tag) => selectedIds.contains(tag.id)).toList();
       }
-      // A clothing scope only exists for a per-person picker. Keep the
-      // nullable UI argument out of the data lookup so analysis can also
-      // guarantee this branch is person-scoped.
-      final scopedPersonIndex = personIndex!;
-      return _selectedTagsForPerson(scopedPersonIndex)
+      return selectedPersonTags
           .where((tag) => _clothingScopeForTag(tag) == clothingScope)
           .toList();
     }
 
-    int selectedCountForGroup(String group) =>
-        selectedSummaryTagsForGroup(group).length;
-    String selectedSummaryForGroup(String group) {
-      final selected = selectedSummaryTagsForGroup(group);
-      if (selected.isEmpty) return '尚未選擇';
+    String selectedSummaryForGroup(List<TagItem> selected) {
       final names = selected.take(2).map((tag) => tag.zh).join('、');
       return selected.length > 2 ? '$names 等 ${selected.length} 項' : names;
     }
@@ -27813,12 +27860,12 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
         MediaQuery.sizeOf(context).height < 720 ? 360.0 : 520.0;
     final hasSceneCategories = groups.any(sceneCategoryNames.containsValue);
     final moveHairPalette = currentGroup == '髮型' && personIndex != null;
-    final hairColorTags = moveHairPalette
+    late final hairColorTags = moveHairPalette
         ? allInCurrentGroup
             .where((tag) => tag.group == '髮色' && _isColorPickerTag(tag))
             .toList()
         : <TagItem>[];
-    final visibleOptions = moveHairPalette
+    late final visibleOptions = moveHairPalette
         ? visible
             .where((tag) => tag.group != '髮色' || !_isColorPickerTag(tag))
             .toList()
@@ -27852,7 +27899,7 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
                   ? 4
                   : 6,
           children: groups.map((group) {
-            final selectedCount = selectedCountForGroup(group);
+            final summaryTags = selectedSummaryTagsForGroup(group);
             final tone = _pickerLayerTone(group);
             final isActive = isExpanded && group == currentGroup;
             return ChoiceChip(
@@ -27870,12 +27917,10 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
                       fontWeight: FontWeight.w800,
                     ),
                   ),
-                  if (selectedCount > 0) ...[
+                  if (summaryTags.isNotEmpty) ...[
                     const SizedBox(height: 2),
                     Text(
-                      selectedCount == 0
-                          ? '尚未選擇'
-                          : selectedSummaryForGroup(group),
+                      selectedSummaryForGroup(summaryTags),
                       softWrap: false,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -33680,45 +33725,96 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
     ]);
   }
 
+  // Only the normalized catalogue and the last result are cached. Selection,
+  // destination and chip styling are always read from the current person.
+  List<({TagItem tag, String zh, String en, String label, String text})>?
+      _searchIndex;
+  ({String query, bool adult, List<TagItem> tags})? _lastSearch;
+
+  bool _searchableTag(TagItem tag) =>
+      !_isUnifiedOutfitPhraseTag(tag) &&
+      !_hiddenTaxonomyDuplicateIdsCache!.contains(tag.id);
+
+  String _searchText(String text) => text.trim().toLowerCase().replaceAll('_', ' ');
+
   List<TagItem> _globalTagSearchResults(String rawQuery) {
-    final query = rawQuery.trim().toLowerCase().replaceAll('_', ' ');
-    if (query.isEmpty) return const <TagItem>[];
-    final terms = query.split(RegExp(r'\s+')).where((term) => term.isNotEmpty);
-    final allTags = _allTags;
-    final hiddenIds = _hiddenTaxonomyDuplicateIdsCache ?? <String>{};
-    final results = allTags.where((tag) {
-      if (!_showAdult && tag.adult) return false;
-      if (_isUnifiedOutfitPhraseTag(tag)) return false;
-      if (hiddenIds.contains(tag.id)) return false;
-      final haystack = [
-        tag.zh,
-        tag.en.replaceAll('_', ' '),
-        tag.group,
-        _wizardGroupLabel(tag.group),
-      ].join(' ').toLowerCase();
-      return terms.every(haystack.contains);
-    }).toList();
-
-    int matchRank(TagItem tag) {
-      final zh = tag.zh.trim().toLowerCase();
-      final en = tag.en.trim().toLowerCase().replaceAll('_', ' ');
-      if (zh == query || en == query) return 0;
-      if (zh.startsWith(query) || en.startsWith(query)) return 1;
-      return 2;
+    final query = _searchText(rawQuery).trim();
+    if (query.isEmpty) return const [];
+    final last = _lastSearch;
+    if (last != null && last.query == query && last.adult == _showAdult) {
+      return last.tags;
     }
-
-    results.sort((a, b) {
-      final rankCompare = matchRank(a).compareTo(matchRank(b));
-      if (rankCompare != 0) return rankCompare;
-      final groupCompare =
-          _wizardGroupLabel(a.group).compareTo(_wizardGroupLabel(b.group));
-      if (groupCompare != 0) return groupCompare;
-      if (_isColorPickerTag(a) && _isColorPickerTag(b)) {
-        return _compareColorPickerTags(a, b);
+    final labels = <String, String>{};
+    final index = _searchIndex ??= _allTags.where(_searchableTag).map((tag) {
+      final label = labels.putIfAbsent(tag.group, () => _wizardGroupLabel(tag.group));
+      final zh = tag.zh.trim().toLowerCase();
+      final en = _searchText(tag.en);
+      return (tag: tag, zh: zh, en: en, label: label,
+          text: '$zh $en ${tag.group} $label'.toLowerCase());
+    }).toList(growable: false);
+    final terms = query.split(RegExp(r'\s+'));
+    final matches = <({TagItem tag, String label, int rank})>[];
+    for (final item in index) {
+      if (!_showAdult && item.tag.adult) continue;
+      if (!terms.every(item.text.contains)) continue;
+      final rank = item.zh == query || item.en == query
+          ? 0
+          : item.zh.startsWith(query) || item.en.startsWith(query) ? 1 : 2;
+      matches.add((tag: item.tag, label: item.label, rank: rank));
+    }
+    matches.sort((a, b) {
+      final rank = a.rank.compareTo(b.rank);
+      if (rank != 0) return rank;
+      final group = a.label.compareTo(b.label);
+      if (group != 0) return group;
+      if (_isColorPickerTag(a.tag) && _isColorPickerTag(b.tag)) {
+        return _compareColorPickerTags(a.tag, b.tag);
       }
-      return _compareOutputTags(a, b);
+      return _compareOutputTags(a.tag, b.tag);
     });
-    return results;
+    final tags = matches.map((item) => item.tag).toList(growable: false);
+    _lastSearch = (query: query, adult: _showAdult, tags: tags);
+    return tags;
+  }
+
+  List<TagItem> _quickTagResults(_QuickTags view, int person) {
+    Iterable<String> catalogIds(Iterable<CatalogTagData> tags) =>
+        tags.map((tag) => 'catalog_${tag.id}');
+    final ids = switch (view) {
+      _QuickTags.recent => _recentTagIds,
+      _QuickTags.selected => <String>{
+        ...?_personSelectedIds[person],
+        ..._selectedIds,
+      },
+      _QuickTags.cute => catalogIds(cuteTags),
+      _QuickTags.lighting => catalogIds(lightingTags),
+      _QuickTags.background => catalogIds(backgroundTags),
+      _QuickTags.lingerie => catalogIds(clothingTaxonomyTags.where((tag) =>
+          tag.adult && const {'內衣', '胸罩', '內褲'}.contains(tag.group))),
+    };
+    final byId = _tagsById;
+    return ids.map((id) => byId[id]).whereType<TagItem>().where((tag) =>
+        (_showAdult || !tag.adult) && _searchableTag(tag) &&
+        !_isOutfitReferenceContextPhraseTag(tag) &&
+        (view != _QuickTags.selected || _isSearchTagSelected(tag, person)))
+        .toList();
+  }
+
+  bool _isSearchTagSelected(TagItem tag, int person) {
+    final index = _globalSearchTargetPersonIndex(tag, person);
+    return index == null ? _selectedIds.contains(tag.id)
+        : _personSelectedIds[index]?.contains(tag.id) == true;
+  }
+
+  // Only a unique exact match can be added from the keyboard. In particular,
+  // a colour shared by several garment slots must be picked explicitly.
+  TagItem? _exactSearchTag(String value, List<TagItem> tags) {
+    final query = _searchText(value);
+    bool exact(TagItem t) => _searchText(t.en) == query ||
+        t.zh.trim().toLowerCase() == query;
+    if (tags.isEmpty || !exact(tags.first) ||
+        (tags.length > 1 && exact(tags[1]))) return null;
+    return tags.first;
   }
 
   int? _globalSearchTargetPersonIndex(TagItem tag, int targetPersonIndex) {
@@ -33744,18 +33840,17 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
     return '人物 ${safeIndex + 1}・$detail';
   }
 
-  Widget _globalSearchTagChip(TagItem tag, int targetPersonIndex) {
+  Widget _globalSearchTagChip(
+      TagItem tag, int targetPersonIndex, String personLabel) {
     final personIndex = _globalSearchTargetPersonIndex(tag, targetPersonIndex);
-    final targetLabel =
-        personIndex == null ? '共用提示詞' : _globalSearchPersonLabel(personIndex);
-    final selected = personIndex == null
-        ? _selectedIds.contains(tag.id)
-        : _personTagIds(personIndex).contains(tag.id);
+    final targetLabel = personIndex == null ? '共用提示詞' : personLabel;
+    final selected = _isSearchTagSelected(tag, targetPersonIndex);
     final tone = _pickerLayerTone(tag.group);
     return Tooltip(
       message:
           '${_wizardGroupLabel(tag.group)}｜${tag.zh} · ${tag.en}\n套用到：$targetLabel${_poseTagSupportHint(tag)}',
       child: FilterChip(
+        key: ValueKey('search-tag-${tag.id}'),
         selected: selected,
         avatar: tag.adult
             ? Icon(
@@ -34019,7 +34114,9 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
                 _isOutfitReferenceAvailableForPerson(preset, personIndex))
         : const <OutfitReferencePresetData>[];
     final count = poses.length + adultPoses.length;
-    final limit = scope == _SearchScope.all ? 10 : 60;
+    // The mixed view is a preview. Dedicated package lists are lazy, so all
+    // matches can be reached without building every tile up front.
+    final limit = scope == _SearchScope.all ? 10 : max(count, outfits.length);
     if (count == 0 && outfits.isEmpty) {
       return Padding(
         padding: const EdgeInsets.only(top: 8),
@@ -34101,18 +34198,48 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
     );
   }
 
-  Widget _globalTagSearchPanel() {
-    final targetPersonIndex = min(
-      max(0, _globalSearchPersonIndex),
-      max(0, _personSlots.length - 1),
-    );
+  Widget _globalTagSearchPanel() => ValueListenableBuilder<String>(
+    valueListenable: _globalTagQuery,
+    builder: (context, query, _) => _searchPanelContents(query),
+  );
+
+  void _submitTagSearch(String query, int person) {
+    _globalSearchDebounce?.cancel();
+    _globalTagQuery.value = query;
+    if (_globalSearchScope != _SearchScope.all &&
+        _globalSearchScope != _SearchScope.tags) return;
+    final tag = _exactSearchTag(query, _globalTagSearchResults(query));
+    if (tag == null || _isSearchTagSelected(tag, person)) return;
+    unawaited(_toggle(tag,
+        personIndex: _globalSearchTargetPersonIndex(tag, person)));
+  }
+
+  void _openQuickTags(_QuickTags? view) {
+    setState(() => _quickTags = view);
+    if (view == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final target = _quickResultsKey.currentContext;
+      if (target == null || _quickTags != view) return;
+      Scrollable.ensureVisible(target,
+          duration: const Duration(milliseconds: 180),
+          alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd);
+    });
+  }
+
+  Widget _searchPanelContents(String query) {
+    final person = _globalSearchPersonIndex
+        .clamp(0, max(0, _personSlots.length - 1)).toInt();
+    final people = List.generate(_personSlots.length, _globalSearchPersonLabel);
+    final personLabel = people.isEmpty ? '人物 1' : people[person];
+    final searching = query.trim().isNotEmpty;
     final searchTags = _globalSearchScope == _SearchScope.all ||
         _globalSearchScope == _SearchScope.tags;
-    final results = searchTags
-        ? _globalTagSearchResults(_globalTagQuery)
-        : const <TagItem>[];
-    const displayLimit = 160;
-    final displayed = results.take(displayLimit).toList();
+    final quick = searching || (!_showAdult && _quickTags == _QuickTags.lingerie)
+        ? null : _quickTags;
+    final results = quick != null
+        ? _quickTagResults(quick, person)
+        : searchTags && searching ? _globalTagSearchResults(query) : const <TagItem>[];
+    final exact = searching ? _exactSearchTag(query, results) : null;
     return Card(
       margin: EdgeInsets.zero,
       child: Padding(
@@ -34120,118 +34247,141 @@ class _PromptBuilderAppState extends State<PromptBuilderApp> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                const Icon(Icons.manage_search_outlined),
+            Row(children: [
+              const Icon(Icons.manage_search_outlined),
+              const SizedBox(width: 8),
+              const Text('全域搜尋',
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+              if (_personSlots.length <= 1) ...[
                 const SizedBox(width: 8),
-                const Expanded(
-                  child: Text(
-                    '全域搜尋',
-                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
-                  ),
-                ),
-                if (_personSlots.length > 1)
-                  DropdownButton<int>(
-                    value: targetPersonIndex,
-                    underline: const SizedBox.shrink(),
-                    items: List.generate(
-                      _personSlots.length,
-                      (index) => DropdownMenuItem<int>(
-                        value: index,
-                        child: Text(_globalSearchPersonLabel(index)),
-                      ),
-                    ),
-                    onChanged: (value) {
-                      if (value == null) return;
-                      setState(() => _globalSearchPersonIndex = value);
-                    },
-                  )
-                else
-                  Text(
-                    _globalSearchPersonLabel(targetPersonIndex),
-                    style: const TextStyle(fontSize: 12),
-                  ),
+                Expanded(child: Text(personLabel,
+                    textAlign: TextAlign.end, maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12))),
               ],
-            ),
+            ]),
+            if (_personSlots.length > 1) ...[
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                children: [
+                  for (var i = 0; i < _personSlots.length; i++)
+                    ChoiceChip(
+                      key: ValueKey('search-person-$i'),
+                      tooltip: people[i],
+                      selected: person == i,
+                      label: Text(people[i],
+                          maxLines: 1, overflow: TextOverflow.ellipsis),
+                      onSelected: (_) => setState(() => _globalSearchPersonIndex = i),
+                    ),
+                ],
+              ),
+              const Text('場景、品質與多人互動會套用到共用提示詞。',
+                  style: TextStyle(fontSize: 12)),
+            ],
             const SizedBox(height: 10),
             TextField(
+              key: const ValueKey('global-tag-search'),
               controller: _globalTagSearch,
+              textInputAction: TextInputAction.search,
               decoration: InputDecoration(
                 prefixIcon: const Icon(Icons.search),
                 hintText: '搜尋中英文標籤、姿勢套件、服裝套裝…',
-                suffixIcon: _globalTagQuery.isEmpty
+                suffixIcon: query.isEmpty
                     ? null
                     : IconButton(
                         tooltip: '清除搜尋文字',
                         onPressed: () {
                           _globalSearchDebounce?.cancel();
                           _globalTagSearch.clear();
-                          setState(() => _globalTagQuery = '');
+                          _globalTagQuery.value = '';
                         },
                         icon: const Icon(Icons.clear),
                       ),
                 filled: true,
               ),
               onChanged: _scheduleGlobalSearch,
+              onSubmitted: (value) => _submitTagSearch(value, person),
             ),
             const SizedBox(height: 7),
             Wrap(
               spacing: 6,
               runSpacing: 4,
               children: [
-                for (final scope in _SearchScope.values)
-                  ChoiceChip(
-                    selected: _globalSearchScope == scope,
-                    label: Text(scope.label),
-                    onSelected: (_) =>
-                        setState(() => _globalSearchScope = scope),
-                  ),
+                if (searching)
+                  for (final scope in _SearchScope.values)
+                    ChoiceChip(
+                      selected: _globalSearchScope == scope,
+                      label: Text(scope.label),
+                      onSelected: (_) =>
+                          setState(() => _globalSearchScope = scope),
+                    )
+                else
+                  for (final view in _QuickTags.values)
+                    if (view != _QuickTags.lingerie || _showAdult)
+                      ChoiceChip(
+                        key: ValueKey('quick-tags-${view.name}'),
+                        avatar: Icon(view.icon, size: 17),
+                        selected: quick == view,
+                        label: Text(view.label),
+                        onSelected: (value) => _openQuickTags(value ? view : null),
+                      ),
               ],
             ),
-            _packageSearchResults(
-                _globalTagQuery, targetPersonIndex, _globalSearchScope),
-            if (_personSlots.length > 1)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 7),
-                child: Text(
-                  '目前目標：${_globalSearchPersonLabel(targetPersonIndex)}。一般姿勢、特徵與服裝會加入此人物；場景、品質與多人互動會加入共用提示詞。',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
+            if (quick == _QuickTags.recent)
+              Row(children: [
+                const Expanded(child: Text('最近加入的標籤', style: TextStyle(fontSize: 12))),
+                TextButton(
+                  onPressed: results.isEmpty ? null : () => setState(() {
+                    final visible = results.map((tag) => tag.id).toSet();
+                    _recentTagIds.removeWhere(visible.contains);
+                    _persist();
+                  }),
+                  child: const Text('清除顯示的紀錄'),
                 ),
-              ),
-            if (searchTags && _globalTagQuery.trim().isNotEmpty)
+              ]),
+            if (quick != null && results.isEmpty)
+              Text(quick == _QuickTags.recent ? '選過的標籤會出現在這裡。' : '目前沒有可顯示的標籤。'),
+            if (searchTags && searching)
               Text(
                 results.isEmpty
                     ? '找不到符合的單獨標籤。'
-                    : results.length > displayLimit
-                        ? '單獨標籤 · ${results.length} 個（顯示前 $displayLimit 個）'
-                        : '單獨標籤 · ${results.length} 個',
+                    : '單獨標籤 · ${results.length} 個'
+                      '${exact != null && !_isSearchTagSelected(exact, person) ? " · 按 Enter 加入「${exact.zh}」" : ""}',
                 style: TextStyle(
                   fontSize: 12,
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
               ),
-            if (displayed.isNotEmpty) ...[
-              const SizedBox(height: 10),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxHeight: 360),
-                child: SingleChildScrollView(
-                  primary: false,
-                  child: _uniformButtonGrid(
-                    minItemWidth: 220,
-                    itemHeight: 72,
-                    maxColumns: 4,
-                    scaleItemHeight: false,
-                    children: displayed
-                        .map((tag) =>
-                            _globalSearchTagChip(tag, targetPersonIndex))
-                        .toList(),
+            if (results.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              LayoutBuilder(builder: (context, constraints) {
+                final columns = (constraints.maxWidth / 242).floor().clamp(1, 4);
+                return ConstrainedBox(
+                  key: quick == null ? null : _quickResultsKey,
+                  constraints: const BoxConstraints(maxHeight: 360),
+                  child: GridView.builder(
+                    key: ValueKey((query, quick, _showAdult,
+                        quick == _QuickTags.selected ? person : null)),
+                    primary: false,
+                    shrinkWrap: true,
+                    padding: EdgeInsets.zero,
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: columns,
+                      crossAxisSpacing: 6,
+                      mainAxisSpacing: 4,
+                      mainAxisExtent: 88,
+                    ),
+                    itemCount: results.length,
+                    itemBuilder: (context, i) =>
+                        _globalSearchTagChip(results[i], person, personLabel),
                   ),
-                ),
-              ),
+                );
+              }),
             ],
+            if (searching)
+              _packageSearchResults(query, person, _globalSearchScope),
           ],
         ),
       ),
